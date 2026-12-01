@@ -33,7 +33,10 @@ class AssociatedEvent(BaseModel):
 
 
 class MultivariateEventCollection(BaseModel):
-    """A multivariate event collection (combo contract template)."""
+    """A multivariate event collection (combo contract template).
+
+    ``is_ordered`` is a legacy field. Always false.
+    """
 
     collection_ticker: str
     series_ticker: str
@@ -46,8 +49,9 @@ class MultivariateEventCollection(BaseModel):
     associated_event_tickers: NullableList[str]
     is_single_market_per_event: bool
     is_all_yes: bool
-    # Active fields
+    # Legacy field. Always false.
     is_ordered: bool
+    # Active fields
     size_min: int
     size_max: int
     functional_description: str

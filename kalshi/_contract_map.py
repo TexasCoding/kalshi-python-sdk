@@ -848,6 +848,10 @@ WS_CONTRACT_MAP: list[ContractEntry] = [
         notes="Spec has mve_collection_ticker, mve_selected_legs not in SDK",
     ),
     ContractEntry(
+        sdk_model="kalshi.ws.models.communications.RfqBatchCreatedPayload",
+        spec_schema="rfqBatchCreatedPayload",
+    ),
+    ContractEntry(
         sdk_model="kalshi.ws.models.communications.RfqDeletedPayload",
         spec_schema="rfqDeletedPayload",
     ),

@@ -27,6 +27,7 @@ from kalshi.ws.models.communications import (
     QuoteAcceptedPayload,
     QuoteCreatedPayload,
     QuoteExecutedPayload,
+    RfqBatchCreatedPayload,
     RfqCreatedPayload,
 )
 from kalshi.ws.models.ebattle import (
@@ -1127,6 +1128,42 @@ class TestWsV0140Backfill:
         assert payload.mve_collection_ticker == "COLL-001"
         assert payload.mve_selected_legs is not None
         assert payload.mve_selected_legs[0]["event_ticker"] == "EVT-1"
+        assert payload.allowed_leg_misses is None
+
+    def test_rfq_created_allowed_leg_misses(self) -> None:
+        payload = RfqCreatedPayload.model_validate(
+            {
+                "id": "rfq-1",
+                "creator_id": "user-1",
+                "market_ticker": "MKT-1",
+                "created_ts": "2026-01-01T00:00:00Z",
+                "allowed_leg_misses": 1,
+            }
+        )
+        assert payload.allowed_leg_misses == 1
+
+    def test_rfq_batch_created_payload_allowed_leg_misses(self) -> None:
+        payload = RfqBatchCreatedPayload.model_validate(
+            {
+                "id": "batch-1",
+                "creator_id": "user-1",
+                "created_ts": "2026-01-01T00:00:00Z",
+                "legs": [],
+                "rfqs": [],
+                "allowed_leg_misses": 1,
+            }
+        )
+        assert payload.allowed_leg_misses == 1
+        omitted = RfqBatchCreatedPayload.model_validate(
+            {
+                "id": "batch-1",
+                "creator_id": "user-1",
+                "created_ts": "2026-01-01T00:00:00Z",
+                "legs": [],
+                "rfqs": [],
+            }
+        )
+        assert omitted.allowed_leg_misses is None
 
     def test_rfq_deleted_rfq_context(self) -> None:
         from kalshi.ws.models.communications import RfqDeletedPayload

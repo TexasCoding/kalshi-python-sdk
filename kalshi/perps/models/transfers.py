@@ -38,8 +38,9 @@ ExchangeInstanceLiteral = Literal["event_contract", "margined"]
 class IntraExchangeInstanceTransferRequest(BaseModel):
     """Body for ``POST /portfolio/intra_exchange_instance_transfer``.
 
-    Moves funds between the ``event_contract`` and ``margined`` exchange
-    instances. ``amount`` is **centicents** (integer, ``int64``) — not dollars.
+    Moves funds between your Predictions and Perps accounts; not available
+    to FCM members or self-clearing members. ``amount`` is **centicents**
+    (integer, ``int64``) — not dollars.
     Shard fields default to ``0`` (only ``0`` is currently supported); because
     the body is serialized with ``exclude_none=True`` (not ``exclude_defaults``),
     shard ``0`` values are emitted on the wire, which is fine.

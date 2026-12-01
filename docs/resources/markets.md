@@ -27,6 +27,12 @@ recent trades.
 | `flight_disruption_availability()` | `GET /flight_disruption_markets/availability` | no |
 | `list_flights(*, carrier, flight_number, date)` | `GET /flight_disruption_markets/flights` | **yes** |
 
+Combo markets (`mve_collection_ticker` set) may include
+`allowed_leg_misses` (`int | None`): how many selected legs may lose while
+the market still resolves Yes. `0` is a standard combo. Omitted for
+non-combo markets and for combos whose collection no longer exists — do
+not treat a missing value on a combo as standard.
+
 !!! warning "Orderbook endpoints require auth"
     `orderbook()` and `bulk_orderbooks()` raise `AuthRequiredError` on an
     unauthenticated client. The rest of the market-data surface is public.

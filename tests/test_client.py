@@ -290,6 +290,36 @@ class TestSyncTransportRetry:
         assert route.call_count == 1
 
     @respx.mock
+    def test_post_409_x_retry_after_not_retried(self, transport: SyncTransport) -> None:
+        route = respx.post(
+            "https://test.kalshi.com/trade-api/v2/communications/quotes",
+        ).mock(
+            return_value=httpx.Response(
+                409,
+                json={"message": "quote_timed_out"},
+                headers={"X-Retry-After": "7"},
+            )
+        )
+        with pytest.raises(KalshiConflictError) as exc_info:
+            transport.request("POST", "/communications/quotes", json={"rfq_id": "r"})
+        assert exc_info.value.retry_after == 7.0
+        assert route.call_count == 1
+
+    @respx.mock
+    def test_get_409_not_retried(self, transport: SyncTransport) -> None:
+        route = respx.get("https://test.kalshi.com/trade-api/v2/markets").mock(
+            return_value=httpx.Response(
+                409,
+                json={"message": "conflict"},
+                headers={"X-Retry-After": "7"},
+            )
+        )
+        with pytest.raises(KalshiConflictError) as exc_info:
+            transport.request("GET", "/markets")
+        assert exc_info.value.retry_after == 7.0
+        assert route.call_count == 1
+
+    @respx.mock
     def test_post_not_retried(self, transport: SyncTransport) -> None:
         route = respx.post("https://test.kalshi.com/trade-api/v2/portfolio/orders").mock(
             return_value=httpx.Response(502, text="Bad Gateway")
@@ -1195,6 +1225,27 @@ class TestStatusToTypedException:
         err = _map_error(resp)
         assert isinstance(err, KalshiConflictError)
         assert err.status_code == 409
+        assert err.retry_after is None
+
+    def test_409_x_retry_after_populates_retry_after(self) -> None:
+        resp = httpx.Response(
+            409,
+            json={"message": "quote_timed_out"},
+            headers={"X-Retry-After": "7"},
+        )
+        err = _map_error(resp)
+        assert isinstance(err, KalshiConflictError)
+        assert err.retry_after == 7.0
+
+    def test_409_retry_after_wins_over_x_retry_after(self) -> None:
+        resp = httpx.Response(
+            409,
+            json={"message": "conflict"},
+            headers={"Retry-After": "3", "X-Retry-After": "7"},
+        )
+        err = _map_error(resp)
+        assert isinstance(err, KalshiConflictError)
+        assert err.retry_after == 3.0
 
     def test_410_falls_back_to_KalshiError(self) -> None:  # noqa: N802
         # 410 unmapped — see follow-up. Pin current behavior so a future

@@ -51,6 +51,10 @@ Each collection includes required `price_level_structure` (`str`) and
 `price_ranges` (list of `{start, end, step}` dicts) describing the price
 bands used for **new** markets created in the collection. Existing markets
 may differ — use the minted `Market`'s fields for its current pricing.
+`is_ordered` is a legacy field (always false) and is still returned.
+
+Combo `Market` rows may include `allowed_leg_misses`; see
+[Communications](communications.md) and [Markets](markets.md).
 
 ## Select legs
 

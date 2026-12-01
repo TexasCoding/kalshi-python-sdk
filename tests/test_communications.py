@@ -270,6 +270,12 @@ class TestCommunicationsRequestModels:
         with pytest.raises(ValidationError):
             CreateRFQRequest(market_ticker="MKT-1", rest_remainder=True, contracts=0)
 
+    def test_rfq_allowed_leg_misses_optional(self) -> None:
+        rfq = RFQ.model_validate(_MINIMAL_RFQ)
+        assert rfq.allowed_leg_misses is None
+        rfq = RFQ.model_validate({**_MINIMAL_RFQ, "allowed_leg_misses": 1})
+        assert rfq.allowed_leg_misses == 1
+
     def test_create_quote_request_serializes_bids_without_dollars_suffix(self) -> None:
         # Spec wire uses yes_bid / no_bid (no _dollars suffix) for this one.
         req = CreateQuoteRequest(
@@ -285,6 +291,27 @@ class TestCommunicationsRequestModels:
             "no_bid": "0.44",
             "rest_remainder": True,
         }
+
+    def test_create_quote_request_omits_allowed_leg_misses_when_unset(self) -> None:
+        req = CreateQuoteRequest(
+            rfq_id="rfq-1",
+            yes_bid=Decimal("0.56"),
+            no_bid=Decimal("0.44"),
+            rest_remainder=True,
+        )
+        body = req.model_dump(exclude_none=True, by_alias=True, mode="json")
+        assert "allowed_leg_misses" not in body
+
+    def test_create_quote_request_serializes_allowed_leg_misses(self) -> None:
+        req = CreateQuoteRequest(
+            rfq_id="rfq-1",
+            yes_bid=Decimal("0.56"),
+            no_bid=Decimal("0.44"),
+            rest_remainder=True,
+            allowed_leg_misses=1,
+        )
+        body = req.model_dump(exclude_none=True, by_alias=True, mode="json")
+        assert body["allowed_leg_misses"] == 1
 
     def test_create_quote_forbids_extra(self) -> None:
         with pytest.raises(ValidationError):
@@ -672,6 +699,21 @@ class TestCreateQuote:
             "no_bid": "0.44",
             "rest_remainder": True,
         }
+
+    @respx.mock
+    def test_sends_allowed_leg_misses_when_set(self, comms: CommunicationsResource) -> None:
+        route = respx.post(
+            "https://test.kalshi.com/trade-api/v2/communications/quotes",
+        ).mock(return_value=httpx.Response(201, json={"id": "q-new"}))
+        comms.create_quote(
+            rfq_id="rfq-1",
+            yes_bid=Decimal("0.56"),
+            no_bid=Decimal("0.44"),
+            rest_remainder=True,
+            allowed_leg_misses=1,
+        )
+        body = json.loads(route.calls[0].request.content)
+        assert body["allowed_leg_misses"] == 1
 
     @respx.mock
     def test_400(self, comms: CommunicationsResource) -> None:
@@ -2201,6 +2243,23 @@ class TestRFQBatchModels:
             "no_bid": "0.44",
         }
         assert "yes_bid_dollars" not in body["quotes"][0]
+        assert "allowed_leg_misses" not in body
+
+    def test_create_rfq_batch_quote_request_serializes_allowed_leg_misses(self) -> None:
+        req = CreateRFQBatchQuoteRequest(
+            quotes=[
+                RFQBatchQuoteEntry(
+                    rfq_id="rfq-1", yes_bid=Decimal("0.56"), no_bid=Decimal("0.44")
+                ),
+                RFQBatchQuoteEntry(
+                    rfq_id="rfq-2", yes_bid=Decimal("0.50"), no_bid=Decimal("0.50")
+                ),
+            ],
+            rest_remainder=True,
+            allowed_leg_misses=1,
+        )
+        body = req.model_dump(exclude_none=True, by_alias=True, mode="json")
+        assert body["allowed_leg_misses"] == 1
 
     def test_create_rfq_batch_quote_request_forbids_extra(self) -> None:
         with pytest.raises(ValidationError):
@@ -2525,6 +2584,28 @@ class TestCreateRFQBatchQuote:
         assert body["rest_remainder"] is True
         assert body["post_only"] is True
         assert body["quotes"][0]["yes_bid"] == "0.56"
+        assert "allowed_leg_misses" not in body
+
+    @respx.mock
+    def test_sends_allowed_leg_misses_when_set(self, comms: CommunicationsResource) -> None:
+        route = respx.post(f"{_BATCH_URL}/batch-1/quotes").mock(
+            return_value=httpx.Response(201, json={"id": "bq-new"})
+        )
+        comms.rfq_batches.quotes.create(
+            "batch-1",
+            quotes=[
+                RFQBatchQuoteEntry(
+                    rfq_id="rfq-1", yes_bid=Decimal("0.56"), no_bid=Decimal("0.44")
+                ),
+                RFQBatchQuoteEntry(
+                    rfq_id="rfq-2", yes_bid=Decimal("0.50"), no_bid=Decimal("0.50")
+                ),
+            ],
+            rest_remainder=True,
+            allowed_leg_misses=1,
+        )
+        body = json.loads(route.calls[0].request.content)
+        assert body["allowed_leg_misses"] == 1
 
     @respx.mock
     def test_400(self, comms: CommunicationsResource) -> None:

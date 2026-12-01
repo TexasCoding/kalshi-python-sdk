@@ -83,6 +83,8 @@ class MarginMarket(BaseModel):
     status: MarginMarketStatusLiteral
     # Stable market UUID; remains unchanged if the ticker is renamed.
     market_id: str | None = None
+    # Omitted for markets without an expiration.
+    expiration_ts: AwareDatetime | None = None
     # Size of one contract in the market's underlying units (6 decimal places).
     # Prices are per contract, and track the underlying asset's price x
     # ``underlying_multiplier`` x ``contract_size``.
@@ -161,6 +163,14 @@ class MarginMarket(BaseModel):
         default=None,
         validation_alias=AliasChoices("volume_24h_fp", "volume_24h"),
     )
+    taker_long_volume_24h: FixedPointCount | None = Field(
+        default=None,
+        validation_alias=AliasChoices("taker_long_volume_24h_fp", "taker_long_volume_24h"),
+    )
+    taker_short_volume_24h: FixedPointCount | None = Field(
+        default=None,
+        validation_alias=AliasChoices("taker_short_volume_24h_fp", "taker_short_volume_24h"),
+    )
     volume_24h_notional_value: DollarDecimal | None = Field(
         default=None,
         validation_alias=AliasChoices(
@@ -179,6 +189,8 @@ class MarginMarket(BaseModel):
     )
     # Mark-price objects (spec ``$ref: TickerPrice``) — nested {price, ts_ms},
     # NOT bare price strings; absent from the spec ``required`` list, so optional.
+    # Running estimate refreshed every few seconds; applied 12:00 PM / 4:00 PM
+    # ET marks can differ. See GET /margin/settlement_prices.
     settlement_mark_price: TickerPrice | None = None
     liquidation_mark_price: TickerPrice | None = None
     reference_price: TickerPrice | None = None

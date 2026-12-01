@@ -203,6 +203,7 @@ def _build_create_quote_body(
     rest_remainder: bool | None,
     subaccount: int | None,
     post_only: bool | None,
+    allowed_leg_misses: int | None,
 ) -> dict[str, Any]:
     _check_request_exclusive(
         request,
@@ -212,6 +213,7 @@ def _build_create_quote_body(
         rest_remainder=rest_remainder,
         subaccount=subaccount,
         post_only=post_only,
+        allowed_leg_misses=allowed_leg_misses,
     )
     if request is None:
         if rfq_id is None or yes_bid is None or no_bid is None or rest_remainder is None:
@@ -226,6 +228,7 @@ def _build_create_quote_body(
             rest_remainder=rest_remainder,
             subaccount=subaccount,
             post_only=post_only,
+            allowed_leg_misses=allowed_leg_misses,
         )
     return request.model_dump(exclude_none=True, by_alias=True, mode="json")
 
@@ -409,6 +412,7 @@ def _build_create_rfq_batch_quote_body(
     rest_remainder: bool | None,
     post_only: bool | None,
     subaccount: int | None,
+    allowed_leg_misses: int | None,
 ) -> dict[str, Any]:
     _check_request_exclusive(
         request,
@@ -416,6 +420,7 @@ def _build_create_rfq_batch_quote_body(
         rest_remainder=rest_remainder,
         post_only=post_only,
         subaccount=subaccount,
+        allowed_leg_misses=allowed_leg_misses,
     )
     if request is None:
         if quotes is None or rest_remainder is None:
@@ -427,6 +432,7 @@ def _build_create_rfq_batch_quote_body(
             rest_remainder=rest_remainder,
             post_only=post_only,
             subaccount=subaccount,
+            allowed_leg_misses=allowed_leg_misses,
         )
     return request.model_dump(exclude_none=True, by_alias=True, mode="json")
 
@@ -722,6 +728,7 @@ class QuotesResource(SyncResource):
         rest_remainder: bool,
         subaccount: int | None = ...,
         post_only: bool | None = ...,
+        allowed_leg_misses: int | None = ...,
         extra_headers: dict[str, str] | None = None,
     ) -> CreateQuoteResponse: ...
     def create(
@@ -734,8 +741,16 @@ class QuotesResource(SyncResource):
         rest_remainder: bool | None = None,
         subaccount: int | None = None,
         post_only: bool | None = None,
+        allowed_leg_misses: int | None = None,
         extra_headers: dict[str, str] | None = None,
     ) -> CreateQuoteResponse:
+        """Create a quote on an RFQ.
+
+        ``allowed_leg_misses`` is required by the server when the RFQ's
+        ``allowed_leg_misses`` is greater than 0 (else rejected with
+        ``allowed_leg_misses_required`` / ``allowed_leg_misses_mismatch``);
+        ``0`` and omitted mean the same. Sent only when set.
+        """
         self._require_auth()
         body = _build_create_quote_body(
             request,
@@ -745,6 +760,7 @@ class QuotesResource(SyncResource):
             rest_remainder=rest_remainder,
             subaccount=subaccount,
             post_only=post_only,
+            allowed_leg_misses=allowed_leg_misses,
         )
         data = self._post("/communications/quotes", json=body, extra_headers=extra_headers)
         return CreateQuoteResponse.model_validate(data)
@@ -1113,6 +1129,7 @@ class RFQBatchQuotesResource(SyncResource):
         rest_remainder: bool,
         post_only: bool | None = ...,
         subaccount: int | None = ...,
+        allowed_leg_misses: int | None = ...,
         extra_headers: dict[str, str] | None = None,
     ) -> CreateRFQBatchQuoteResponse: ...
     def create(
@@ -1124,8 +1141,16 @@ class RFQBatchQuotesResource(SyncResource):
         rest_remainder: bool | None = None,
         post_only: bool | None = None,
         subaccount: int | None = None,
+        allowed_leg_misses: int | None = None,
         extra_headers: dict[str, str] | None = None,
     ) -> CreateRFQBatchQuoteResponse:
+        """Create a quote on an RFQ batch.
+
+        ``allowed_leg_misses`` is required by the server when the batch's
+        ``allowed_leg_misses`` is greater than 0 (else rejected with
+        ``allowed_leg_misses_required`` / ``allowed_leg_misses_mismatch``);
+        ``0`` and omitted mean the same. Sent only when set.
+        """
         self._require_auth()
         body = _build_create_rfq_batch_quote_body(
             request,
@@ -1133,6 +1158,7 @@ class RFQBatchQuotesResource(SyncResource):
             rest_remainder=rest_remainder,
             post_only=post_only,
             subaccount=subaccount,
+            allowed_leg_misses=allowed_leg_misses,
         )
         data = self._post(
             f"/communications/rfq_batches/{_seg(rfq_batch_id, name='rfq_batch_id')}/quotes",
@@ -1589,6 +1615,7 @@ class CommunicationsResource(SyncResource):
         rest_remainder: bool | None = None,
         subaccount: int | None = None,
         post_only: bool | None = None,
+        allowed_leg_misses: int | None = None,
         extra_headers: dict[str, str] | None = None,
     ) -> CreateQuoteResponse:
         """.. deprecated:: 3.0.0  Use :meth:`client.communications.quotes.create` instead."""
@@ -1600,6 +1627,7 @@ class CommunicationsResource(SyncResource):
             rest_remainder=rest_remainder,
             subaccount=subaccount,
             post_only=post_only,
+            allowed_leg_misses=allowed_leg_misses,
             extra_headers=extra_headers,
         )
 
@@ -1877,6 +1905,7 @@ class AsyncQuotesResource(AsyncResource):
         rest_remainder: bool,
         subaccount: int | None = ...,
         post_only: bool | None = ...,
+        allowed_leg_misses: int | None = ...,
         extra_headers: dict[str, str] | None = None,
     ) -> CreateQuoteResponse: ...
     async def create(
@@ -1889,8 +1918,16 @@ class AsyncQuotesResource(AsyncResource):
         rest_remainder: bool | None = None,
         subaccount: int | None = None,
         post_only: bool | None = None,
+        allowed_leg_misses: int | None = None,
         extra_headers: dict[str, str] | None = None,
     ) -> CreateQuoteResponse:
+        """Create a quote on an RFQ.
+
+        ``allowed_leg_misses`` is required by the server when the RFQ's
+        ``allowed_leg_misses`` is greater than 0 (else rejected with
+        ``allowed_leg_misses_required`` / ``allowed_leg_misses_mismatch``);
+        ``0`` and omitted mean the same. Sent only when set.
+        """
         self._require_auth()
         body = _build_create_quote_body(
             request,
@@ -1900,6 +1937,7 @@ class AsyncQuotesResource(AsyncResource):
             rest_remainder=rest_remainder,
             subaccount=subaccount,
             post_only=post_only,
+            allowed_leg_misses=allowed_leg_misses,
         )
         data = await self._post("/communications/quotes", json=body, extra_headers=extra_headers)
         return CreateQuoteResponse.model_validate(data)
@@ -2257,6 +2295,7 @@ class AsyncRFQBatchQuotesResource(AsyncResource):
         rest_remainder: bool,
         post_only: bool | None = ...,
         subaccount: int | None = ...,
+        allowed_leg_misses: int | None = ...,
         extra_headers: dict[str, str] | None = None,
     ) -> CreateRFQBatchQuoteResponse: ...
     async def create(
@@ -2268,8 +2307,16 @@ class AsyncRFQBatchQuotesResource(AsyncResource):
         rest_remainder: bool | None = None,
         post_only: bool | None = None,
         subaccount: int | None = None,
+        allowed_leg_misses: int | None = None,
         extra_headers: dict[str, str] | None = None,
     ) -> CreateRFQBatchQuoteResponse:
+        """Create a quote on an RFQ batch.
+
+        ``allowed_leg_misses`` is required by the server when the batch's
+        ``allowed_leg_misses`` is greater than 0 (else rejected with
+        ``allowed_leg_misses_required`` / ``allowed_leg_misses_mismatch``);
+        ``0`` and omitted mean the same. Sent only when set.
+        """
         self._require_auth()
         body = _build_create_rfq_batch_quote_body(
             request,
@@ -2277,6 +2324,7 @@ class AsyncRFQBatchQuotesResource(AsyncResource):
             rest_remainder=rest_remainder,
             post_only=post_only,
             subaccount=subaccount,
+            allowed_leg_misses=allowed_leg_misses,
         )
         data = await self._post(
             f"/communications/rfq_batches/{_seg(rfq_batch_id, name='rfq_batch_id')}/quotes",
@@ -2736,6 +2784,7 @@ class AsyncCommunicationsResource(AsyncResource):
         rest_remainder: bool | None = None,
         subaccount: int | None = None,
         post_only: bool | None = None,
+        allowed_leg_misses: int | None = None,
         extra_headers: dict[str, str] | None = None,
     ) -> CreateQuoteResponse:
         """.. deprecated:: 3.0.0  Use :meth:`client.communications.quotes.create` instead."""
@@ -2747,6 +2796,7 @@ class AsyncCommunicationsResource(AsyncResource):
             rest_remainder=rest_remainder,
             subaccount=subaccount,
             post_only=post_only,
+            allowed_leg_misses=allowed_leg_misses,
             extra_headers=extra_headers,
         )
 

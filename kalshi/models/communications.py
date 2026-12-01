@@ -53,6 +53,9 @@ class RFQ(BaseModel):
     )
     mve_collection_ticker: str | None = None
     mve_selected_legs: list[MveSelectedLeg] | None = None
+    # Combo-only. Omitted for non-combo and for combos whose collection no
+    # longer exists — do not treat a missing value on a combo as standard.
+    allowed_leg_misses: int | None = None
     rest_remainder: bool | None = None
     cancellation_reason: str | None = None
     creator_user_id: str | None = None
@@ -219,6 +222,10 @@ class CreateQuoteRequest(BaseModel):
     rest_remainder: bool
     subaccount: StrictInt | None = Field(default=None, ge=0)
     post_only: bool | None = None
+    # Required by the server when the RFQ's allowed_leg_misses > 0 (else
+    # rejected with allowed_leg_misses_required / allowed_leg_misses_mismatch);
+    # 0 and omitted mean the same.
+    allowed_leg_misses: int | None = Field(default=None, ge=0)
 
     model_config = {"extra": "forbid"}
 
@@ -502,6 +509,10 @@ class CreateRFQBatchQuoteRequest(BaseModel):
     rest_remainder: bool
     post_only: bool | None = None
     subaccount: StrictInt | None = Field(default=None, ge=0)
+    # Required by the server when the batch's allowed_leg_misses > 0 (else
+    # rejected with allowed_leg_misses_required / allowed_leg_misses_mismatch);
+    # 0 and omitted mean the same.
+    allowed_leg_misses: int | None = Field(default=None, ge=0)
 
     model_config = {"extra": "forbid"}
 

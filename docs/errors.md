@@ -48,7 +48,7 @@ leave it `None`.
 | `400` | `KalshiValidationError` | `.details` is populated from `body["details"]` or `body["errors"]` when present and dict-shaped. |
 | `401` / `403` | `KalshiAuthError` | Bad signature, expired key, missing scope. |
 | `404` | `KalshiNotFoundError` | Unknown ticker, missing order, etc. |
-| `409` | `KalshiConflictError` | Duplicate `client_order_id` or other state conflict. |
+| `409` | `KalshiConflictError` | Duplicate `client_order_id` or other state conflict. Quote create may send `X-Retry-After` (integer seconds) for a temporary `quote_timed_out` restriction; `.retry_after` is populated from `Retry-After` when present, else `X-Retry-After`. 409 is not retried. |
 | `429` | `KalshiRateLimitError` | `.retry_after` parsed from the `Retry-After` header if it's a non-negative finite numeric (HTTP-date form falls back to computed backoff). |
 | `5xx` | `KalshiServerError` | All server-side failures. |
 | anything else | `KalshiError` | Catch-all, with `status_code` set. |

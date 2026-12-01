@@ -299,12 +299,17 @@ class TestMarketV3180Fields:
             "is_provisional",
             "mve_collection_ticker",
             "mve_selected_legs",
+            "allowed_leg_misses",
             # NOTE: price_level_structure / price_ranges were optional in v3.18.0
             # but #172 promoted them to required-on-the-wire. They no longer
             # default to None; removed from this list.
             "primary_participant_key",
         ):
             assert getattr(m, name) is None, f"{name} should default to None"
+
+    def test_allowed_leg_misses_parses(self) -> None:
+        m = Market.model_validate(market_dict(ticker="T", allowed_leg_misses=1))
+        assert m.allowed_leg_misses == 1
 
 
 class TestOrderV3180Fields:
