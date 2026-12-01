@@ -24,6 +24,7 @@ from kalshi.ws.models.communications import (
     QuoteAcceptedPayload,
     QuoteCreatedPayload,
     QuoteExecutedPayload,
+    RfqBatchCreatedPayload,
     RfqCreatedPayload,
     RfqDeletedPayload,
 )
@@ -111,6 +112,7 @@ __all__ = [
     "QuoteAcceptedPayload",
     "QuoteCreatedPayload",
     "QuoteExecutedPayload",
+    "RfqBatchCreatedPayload",
     "RfqCreatedPayload",
     "RfqDeletedPayload",
     "SubscribedMessage",

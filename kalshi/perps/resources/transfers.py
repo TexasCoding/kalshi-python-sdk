@@ -3,9 +3,8 @@
 Three authenticated POST endpoints on the perps ``/portfolio/*`` host:
 
 - ``transfer_instance`` — ``POST /portfolio/intra_exchange_instance_transfer``
-  (move funds between the ``event_contract`` and ``margined`` instances). The
-  spec marks this endpoint **"currently not available"**; it is implemented for
-  forward compatibility and may return an error until the server enables it.
+  (move funds between your Predictions and Perps accounts; not available to
+  FCM members or self-clearing members).
 - ``create_subaccount`` — ``POST /portfolio/margin/subaccounts`` (no request
   body; returns the new subaccount number, HTTP 201). Max 63 subaccounts/user,
   numbered sequentially from 1.
@@ -176,10 +175,9 @@ class TransfersResource(SyncResource):
         client_transfer_id: UUID | str | None = None,
         extra_headers: dict[str, str] | None = None,
     ) -> IntraExchangeInstanceTransferResponse:
-        """Move funds between exchange instances.
+        """Move funds between your Predictions and Perps accounts.
 
-        Spec marks this endpoint "currently not available" — it is implemented
-        forward-compatibly and may return an error until the server enables it.
+        Not available to FCM members or self-clearing members.
         ``source_subaccount`` / ``destination_subaccount`` are optional; only
         supported for event contract to event contract transfers. Omit so the
         keys are not sent; an explicit ``0`` is emitted.
@@ -306,10 +304,9 @@ class AsyncTransfersResource(AsyncResource):
         client_transfer_id: UUID | str | None = None,
         extra_headers: dict[str, str] | None = None,
     ) -> IntraExchangeInstanceTransferResponse:
-        """Move funds between exchange instances.
+        """Move funds between your Predictions and Perps accounts.
 
-        Spec marks this endpoint "currently not available" — it is implemented
-        forward-compatibly and may return an error until the server enables it.
+        Not available to FCM members or self-clearing members.
         ``source_subaccount`` / ``destination_subaccount`` are optional; only
         supported for event contract to event contract transfers. Omit so the
         keys are not sent; an explicit ``0`` is emitted.

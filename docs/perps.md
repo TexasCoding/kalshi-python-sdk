@@ -65,7 +65,7 @@ async with AsyncPerpsClient.from_env(demo=True) as perps:
 | `portfolio` | `positions()`, `fills()` / `fills_all()`, `trades()` / `trades_all()`, cross/isolated exit triggers |
 | `margin` | `balance()`, `risk()`, `notional_risk_limit()`, `fee_tiers()`, `fee_tier_rates()`, `api_limits()`, `corporate_actions()`, `corporate_action_payment_history()` |
 | `funding` | `rate_estimate()`, `historical_rates()`, `premium_index()`, `history()` |
-| `transfers` | `transfer_instance()`, `create_subaccount()`, `transfer_subaccount()` |
+| `transfers` | `transfer_instance()` (Predictions ↔ Perps; not available to FCM members or self-clearing members), `create_subaccount()`, `transfer_subaccount()` |
 | `fcm` | `create_subtrader(subtrader_suffix=..., require_category_cap=...)`; `risk_controls` / `update_risk_controls` / `delete_risk_controls`; `update_notional_risk_limit` / `delete_notional_risk_limit`; `transfer_position(...)` |
 
 `markets.bulk_orderbooks(*, tickers)` fetches up to 100 margin orderbooks
@@ -226,6 +226,10 @@ perps.portfolio.cancel_cross_exit_trigger("BTC-PERP", trig.id)
   `"corporate_action"`, …). Empty means the market is not halted or
   the reason has not been observed — do not read empty as proof the
   market is live.
+  `MarginMarket.expiration_ts` (`AwareDatetime | None`) is omitted for
+  markets without an expiration. Optional `taker_long_volume_24h` /
+  `taker_short_volume_24h` are 24h taker-side contract counts typed like
+  `volume_24h` (`FixedPointCount | None`, `_fp` alias accepted).
 - **Mark prices** (since the v3.21.0 spec sync) — `MarginMarket` carries three
   optional reference-price objects: `settlement_mark_price`,
   `liquidation_mark_price`, and `reference_price`, each a nested `TickerPrice`
@@ -233,6 +237,12 @@ perps.portfolio.cancel_cross_exit_trigger("BTC-PERP", trig.id)
   (`DollarDecimal`, a `FixedPointDollars` USD string) and `ts_ms` (the source
   timestamp in epoch **milliseconds**, `int`). All three are absent from the spec
   `required` list, so they are `None` when the upstream price is unavailable.
+  `settlement_mark_price` is a running estimate refreshed every few seconds;
+  the mark applied at 12:00 PM / 4:00 PM ET can differ — see
+  `GET /margin/settlement_prices`. On the ticker WS payload,
+  `liquidation_mark_price` is the last published mark used for margin and
+  liquidation; `reference_price` is the underlying reference scaled to one
+  contract, from the market's underlying price source, when available.
 - **Exchange shard** (SDK v11.0.0) — `MarginMarket.exchange_index` (`int`) is
   required; order groups may only reference markets that share their
   `exchange_index`.

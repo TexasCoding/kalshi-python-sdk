@@ -280,6 +280,11 @@ print(t.status, t.created_ts)
 
 `IntraExchangeInstanceTransfer.amount` is a fixed-point dollar
 `DollarDecimal` (not the integer centicents used on the POST create body).
+`status` is `"pending"`, `"complete"`, or `"failed"`.
+
+`PerpsClient.transfers.transfer_instance()` moves funds between your
+Predictions and Perps accounts; it is not available to FCM members or
+self-clearing members.
 
 ## Target balance allocation
 

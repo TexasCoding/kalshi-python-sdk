@@ -9,10 +9,11 @@ class KalshiError(Exception):
     """Base exception for all Kalshi SDK errors.
 
     ``retry_after`` carries the server's RFC 7231 §7.1.3 Retry-After hint
-    (parsed to seconds) when present. Populated for 408/429/503/504 and
-    other retryable 5xx responses; ``None`` otherwise. The transport
-    retry loop reads it via plain attribute access regardless of error
-    subclass (#322).
+    (parsed to seconds) when present, or ``X-Retry-After`` (delta-seconds)
+    when ``Retry-After`` is absent. Populated for 408/429/409/503/504 and
+    other retryable 5xx responses; ``None`` otherwise. 409 is not retryable
+    — the hint is for the caller. The transport retry loop reads it via
+    plain attribute access regardless of error subclass (#322).
     """
 
     def __init__(
@@ -67,7 +68,12 @@ class KalshiRateLimitError(KalshiError):
 
 
 class KalshiConflictError(KalshiError):
-    """409 Conflict (e.g., duplicate ``client_order_id``)."""
+    """409 Conflict (e.g., duplicate ``client_order_id``).
+
+    Quote create may send ``X-Retry-After`` (seconds) for a temporary
+    ``quote_timed_out`` restriction; ``retry_after`` is populated then.
+    POST is never retried and 409 is not retryable.
+    """
 
 
 class KalshiTimeoutError(KalshiError):

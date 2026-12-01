@@ -91,6 +91,7 @@ resp = client.communications.quotes.create(
     yes_bid="0.60",
     no_bid="0.40",
     rest_remainder=False,
+    allowed_leg_misses=1,  # required when the RFQ's allowed_leg_misses > 0
 )
 
 # 3) Wait for the counterparty to accept.
@@ -287,6 +288,19 @@ suffix), matching `quotes.create()`. Accept `min_bids` use Python name
 (`target_cost_dollars`) on the batch (applied to every child that sets
 no size of its own) or on each `CreateRFQBatchChild`. `rest_remainder`
 must be false: a batch executes as one fill-or-kill.
+
+`allowed_leg_misses` (`int | None`, optional, `>= 0`) is the combo rule
+on `RFQ` and on `quotes.create` / `rfq_batches.quotes.create`. On an RFQ
+it is present for every combo and omitted otherwise, except when the
+combo's collection no longer exists — then the field is omitted and
+quotes on it are refused. Do not treat a combo without it as standard.
+On a quote it is required by the server when the RFQ's (or batch's)
+`allowed_leg_misses` is greater than 0; otherwise the server rejects with
+`allowed_leg_misses_required` / `allowed_leg_misses_mismatch`. `0` and
+omitted mean the same. Sent only when set. Combo `Market` rows carry the
+same optional field. A 409 on quote create may include `X-Retry-After`
+(seconds) for a temporary `quote_timed_out` restriction; see
+[Errors](../errors.md).
 
 ## Migrating from v2.x
 

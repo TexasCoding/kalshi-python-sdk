@@ -36,6 +36,9 @@ class RfqCreatedPayload(BaseModel):
     # event_ticker/market_ticker/side/yes_settlement_value_dollars.
     mve_collection_ticker: str | None = None
     mve_selected_legs: list[dict[str, object]] | None = None
+    # Combo-only. Omitted for non-combo and for combos whose collection no
+    # longer exists — do not treat a missing value on a combo as standard.
+    allowed_leg_misses: int | None = None
     # Set when this RFQ is a child of an RFQ batch; omitted otherwise.
     rfq_batch_id: str | None = None
     model_config = {"extra": "allow", "populate_by_name": True}
@@ -159,6 +162,24 @@ class QuoteExecutedPayload(BaseModel):
     subaccount: int | None = None
     # Child of an RFQ batch: set when this execution belongs to a batch.
     rfq_batch_id: str | None = None
+    model_config = {"extra": "allow", "populate_by_name": True}
+
+
+class RfqBatchCreatedPayload(BaseModel):
+    """RFQ-batch created notification payload (``rfqBatchCreatedPayload.msg``).
+
+    ``legs`` and ``rfqs`` keep the wire object shape as dicts (same pattern as
+    ``RfqCreatedPayload.mve_selected_legs``). Combo-only ``allowed_leg_misses``
+    is omitted when the rule could not be read — do not treat the batch's
+    combos as standard then.
+    """
+
+    id: str
+    creator_id: str
+    created_ts: AwareDatetime
+    legs: list[dict[str, object]]
+    rfqs: list[dict[str, object]]
+    allowed_leg_misses: int | None = None
     model_config = {"extra": "allow", "populate_by_name": True}
 
 

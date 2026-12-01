@@ -224,7 +224,7 @@ class Settlement(BaseModel):
 ExchangeInstanceLiteral = Literal["event_contract", "margined"]
 """Exchange instance for intra-exchange fund movement (event vs margined)."""
 
-IntraExchangeInstanceTransferStatusLiteral = Literal["pending", "complete"]
+IntraExchangeInstanceTransferStatusLiteral = Literal["pending", "complete", "failed"]
 """Status of an intra-exchange instance transfer."""
 
 

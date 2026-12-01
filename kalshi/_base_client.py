@@ -98,7 +98,11 @@ def _map_error(response: httpx.Response) -> KalshiError:
     if status == 404:
         return KalshiNotFoundError(message=message, status_code=status)
     if status == 409:
-        return KalshiConflictError(message=message, status_code=status)
+        return KalshiConflictError(
+            message=message,
+            status_code=status,
+            retry_after=_parse_retry_after(response),
+        )
     if status in (408, 429, 504) or status >= 500:
         retry_after_val = _parse_retry_after(response)
         if status == 429:
@@ -120,39 +124,54 @@ def _map_error(response: httpx.Response) -> KalshiError:
     return KalshiError(message=message, status_code=status)
 
 
-def _parse_retry_after(response: httpx.Response) -> float | None:
-    """Parse RFC 7231 §7.1.3 Retry-After to seconds; ``None`` if absent/unparseable (#267, #322)."""
-    raw = response.headers.get("Retry-After")
-    if not raw:
-        return None
+def _parse_delta_seconds(raw: str) -> float | None:
+    """Parse a Retry-After / X-Retry-After delta-seconds value."""
     try:
         val = float(raw)
-        if not math.isfinite(val):
-            return None
-        if val < 0:
-            return 0.0
-        return val
     except ValueError:
-        pass
-    # RFC 7231 §7.1.3: Retry-After may also be an HTTP-date.
-    try:
-        dt = email.utils.parsedate_to_datetime(raw)
-    except (TypeError, ValueError):
-        dt = None
-    if dt is None:
-        logger.debug(
-            "Retry-After %r is neither delta-seconds nor HTTP-date; "
-            "falling back to computed backoff",
-            raw,
-        )
         return None
-    # RFC 5322 dates without a tz are interpreted as UTC by
-    # parsedate_to_datetime; ensure aware before subtracting.
-    if dt.tzinfo is None:
-        dt = dt.replace(tzinfo=UTC)
-    delta = (dt - datetime.now(tz=UTC)).total_seconds()
-    # Clamp negatives (date in the past) to 0 — retry immediately.
-    return max(0.0, delta)
+    if not math.isfinite(val):
+        return None
+    if val < 0:
+        return 0.0
+    return val
+
+
+def _parse_retry_after(response: httpx.Response) -> float | None:
+    """Parse RFC 7231 §7.1.3 Retry-After to seconds; ``None`` if absent/unparseable (#267, #322).
+
+    When ``Retry-After`` is absent, falls back to ``X-Retry-After`` using the
+    same delta-seconds parsing (quote 409 ``quote_timed_out``). A present but
+    unparseable ``Retry-After`` does not fall back.
+    """
+    raw = response.headers.get("Retry-After")
+    if raw:
+        delta = _parse_delta_seconds(raw)
+        if delta is not None:
+            return delta
+        # RFC 7231 §7.1.3: Retry-After may also be an HTTP-date.
+        try:
+            dt = email.utils.parsedate_to_datetime(raw)
+        except (TypeError, ValueError):
+            dt = None
+        if dt is None:
+            logger.debug(
+                "Retry-After %r is neither delta-seconds nor HTTP-date; "
+                "falling back to computed backoff",
+                raw,
+            )
+            return None
+        # RFC 5322 dates without a tz are interpreted as UTC by
+        # parsedate_to_datetime; ensure aware before subtracting.
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=UTC)
+        http_delta = (dt - datetime.now(tz=UTC)).total_seconds()
+        # Clamp negatives (date in the past) to 0 — retry immediately.
+        return max(0.0, http_delta)
+    x_raw = response.headers.get("X-Retry-After")
+    if not x_raw:
+        return None
+    return _parse_delta_seconds(x_raw)
 
 
 def _compute_backoff(attempt: int, config: KalshiConfig) -> float:

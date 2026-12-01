@@ -177,6 +177,36 @@ class TestList:
         assert m.bid_size is None
         assert m.ask_size is None
 
+    def test_expiration_ts_and_taker_volumes_omitted(self) -> None:
+        m = MarginMarket.model_validate(_market_dict())
+        assert m.expiration_ts is None
+        assert m.taker_long_volume_24h is None
+        assert m.taker_short_volume_24h is None
+
+    def test_expiration_ts_and_taker_volumes_parse(self) -> None:
+        m = MarginMarket.model_validate(
+            _market_dict(
+                expiration_ts="2026-12-31T23:59:59Z",
+                taker_long_volume_24h="10.00",
+                taker_short_volume_24h="12.50",
+            )
+        )
+        assert m.expiration_ts is not None
+        assert m.expiration_ts.year == 2026
+        assert m.taker_long_volume_24h == Decimal("10.00")
+        assert m.taker_short_volume_24h == Decimal("12.50")
+        assert isinstance(m.taker_long_volume_24h, Decimal)
+
+    def test_taker_volumes_accept_fp_alias(self) -> None:
+        m = MarginMarket.model_validate(
+            _market_dict(
+                taker_long_volume_24h_fp="3.00",
+                taker_short_volume_24h_fp="4.00",
+            )
+        )
+        assert m.taker_long_volume_24h == Decimal("3.00")
+        assert m.taker_short_volume_24h == Decimal("4.00")
+
     def test_funding_fields_required(self) -> None:
         for key in (
             "funding_deadband",

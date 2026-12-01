@@ -56,6 +56,11 @@ The header is only honored when it parses as a non-negative finite number.
 `Retry-After: 0` is honored (sleeps 0). HTTP-date form, `NaN`, negatives, and
 non-numeric values fall back to the computed full-jitter backoff.
 
+When `Retry-After` is absent, `X-Retry-After` is parsed the same way as
+delta-seconds (quote create 409 `quote_timed_out`). `Retry-After` wins
+when both are present. 409 is never retried; POST is never retried. The
+hint is on `KalshiConflictError.retry_after` for the caller.
+
 When retries are exhausted, the last `KalshiRateLimitError` is raised with
 `.retry_after` populated from the header — so application-level retry logic
 can see the hint.

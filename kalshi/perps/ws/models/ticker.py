@@ -92,8 +92,13 @@ class MarginTickerPayload(BaseModel):
             "open_interest_notional_value_dollars", "open_interest_notional_value"
         ),
     )
+    # Underlying reference price scaled to one contract, from the market's
+    # underlying price source, when available.
     reference_price: TickerPrice | None = None
+    # Running estimate refreshed every few seconds; applied 12:00 PM / 4:00 PM
+    # ET marks can differ. See GET /margin/settlement_prices.
     settlement_mark_price: TickerPrice | None = None
+    # Last published mark price used for margin and liquidation.
     liquidation_mark_price: TickerPrice | None = None
     funding_rate: FundingRate | None = None
     ts_ms: int

@@ -796,7 +796,9 @@ Syncs the SDK to OpenAPI/AsyncAPI spec **3.25.0**. **No breaking changes.**
 
 - Core OpenAPI lists `POST /portfolio/intra_exchange_instance_transfer`, still
   marked **currently not available**. The core client does not expose it; use
-  `PerpsClient.transfers.transfer_instance()` on the margin product.
+  `PerpsClient.transfers.transfer_instance()` on the margin product
+  (Predictions ↔ Perps; not available to FCM members or self-clearing
+  members).
 
 See the [changelog](https://github.com/TexasCoding/kalshi-python-sdk/blob/main/CHANGELOG.md)
 for the full list.

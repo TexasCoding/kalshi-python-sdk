@@ -138,6 +138,9 @@ class Market(BaseModel):
     is_provisional: bool | None = None
     mve_collection_ticker: str | None = None
     mve_selected_legs: list[dict[str, Any]] | None = None
+    # Combo-only. Omitted for non-combo and for combos whose collection no
+    # longer exists — do not treat a missing value on a combo as standard.
+    allowed_leg_misses: int | None = None
     price_level_structure: str
     price_ranges: NullableList[dict[str, Any]]
     primary_participant_key: str | None = None

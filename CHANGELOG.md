@@ -2,6 +2,49 @@
 
 All notable changes to kalshi-sdk will be documented in this file.
 
+## 22.18.0 — 2026-12-01
+
+Reconciles nightly spec drift (#592). Additive only. No breaking changes.
+
+### Added
+
+- Combo **`allowed_leg_misses`** (`int | None`, `>= 0`) on `RFQ`, `Market`,
+  `CreateQuoteRequest`, `CreateRFQBatchQuoteRequest`, WS `RfqCreatedPayload`,
+  and WS `RfqBatchCreatedPayload`. Present on combo RFQs/markets; omitted for
+  non-combo and for combos whose collection no longer exists — do not treat a
+  missing value on a combo as standard. Quote create kwargs
+  (`quotes.create` / `rfq_batches.quotes.create`, sync and async) forward it
+  and send it only when set. Required by the server when the RFQ's (or
+  batch's) `allowed_leg_misses` is greater than 0; otherwise rejected with
+  `allowed_leg_misses_required` / `allowed_leg_misses_mismatch`. `0` and
+  omitted mean the same.
+- `IntraExchangeInstanceTransferStatusLiteral` gains `"failed"`
+  (`"pending"`, `"complete"`, `"failed"`).
+- Quote-create 409 (`quote_timed_out`) may send **`X-Retry-After`** (integer
+  seconds). `_parse_retry_after` falls back to it when `Retry-After` is
+  absent; `KalshiConflictError.retry_after` is populated. POST is never
+  retried and 409 is not retryable.
+- Perps **`MarginMarket.expiration_ts`** (`AwareDatetime | None`; omitted for
+  markets without an expiration) and optional
+  **`taker_long_volume_24h` / `taker_short_volume_24h`** (FixedPointCount,
+  `_fp` alias like `volume_24h`).
+
+### Changed
+
+- `MultivariateEventCollection.is_ordered` is a legacy field (always false);
+  kept as-is under deprecated fields.
+
+### Docs
+
+- Combo `allowed_leg_misses` on quotes, RFQs, and markets; quote 409
+  `X-Retry-After`.
+- Perps intra-exchange transfer is between your Predictions and Perps
+  accounts; not available to FCM members or self-clearing members.
+- Perps `settlement_mark_price` is a running estimate refreshed every few
+  seconds; applied 12:00 PM / 4:00 PM ET marks can differ (see
+  `GET /margin/settlement_prices`). Ticker WS `liquidation_mark_price` is
+  the last published mark used for margin and liquidation.
+
 ## 22.17.0 — 2026-11-26
 
 Reconciles nightly spec drift (#590). Additive only. No breaking changes.

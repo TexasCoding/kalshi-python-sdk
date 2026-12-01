@@ -1526,6 +1526,12 @@ class TestPortfolioIntraExchangeTransfers:
         assert t.transfer_id == "xfer-1"
         assert t.amount == Decimal("25.5000")
 
+    def test_failed_status_parses(self) -> None:
+        from kalshi.models.portfolio import IntraExchangeInstanceTransfer
+
+        t = IntraExchangeInstanceTransfer.model_validate({**_TRANSFER, "status": "failed"})
+        assert t.status == "failed"
+
     def test_requires_auth(self, unauth_portfolio: PortfolioResource) -> None:
         with pytest.raises(AuthRequiredError):
             unauth_portfolio.intra_exchange_transfers()
