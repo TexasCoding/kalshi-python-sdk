@@ -559,4 +559,4 @@ __all__ = [
     "Withdrawal",
 ]
 
-__version__ = "22.18.0"
+__version__ = "22.19.0"
