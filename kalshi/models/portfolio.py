@@ -216,7 +216,9 @@ class Settlement(BaseModel):
 
     # v3.18.0 backfill (#160). `value` is integer cents per spec
     # ("Payout of a single yes contract in cents") — plain int, NOT DollarDecimal.
+    # Deprecated; prefer `value_dollars` for the exact fixed-point payout.
     value: int | None = None
+    value_dollars: DollarDecimal | None = None
 
     model_config = {"extra": "allow", "populate_by_name": True}
 

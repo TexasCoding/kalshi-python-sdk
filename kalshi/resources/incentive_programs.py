@@ -12,6 +12,7 @@ from collections.abc import AsyncIterator, Iterator
 
 from kalshi.models.common import Page
 from kalshi.models.incentive_programs import (
+    GetDlpProgramsResponse,
     GetIncentiveSchedulesResponse,
     IncentiveProgram,
     IncentiveProgramStatusLiteral,
@@ -104,6 +105,13 @@ class IncentiveProgramsResource(SyncResource):
         data = self._get("/incentive_schedules", extra_headers=extra_headers)
         return GetIncentiveSchedulesResponse.model_validate(data).schedules
 
+    def dlp_programs(
+        self, *, extra_headers: dict[str, str] | None = None
+    ) -> GetDlpProgramsResponse:
+        """``GET /dlp_programs``. Public. No pagination."""
+        data = self._get("/dlp_programs", extra_headers=extra_headers)
+        return GetDlpProgramsResponse.model_validate(data)
+
 
 class AsyncIncentiveProgramsResource(AsyncResource):
     """Async incentive programs API."""
@@ -178,3 +186,10 @@ class AsyncIncentiveProgramsResource(AsyncResource):
         """Async :meth:`IncentiveProgramsResource.list_schedules`."""
         data = await self._get("/incentive_schedules", extra_headers=extra_headers)
         return GetIncentiveSchedulesResponse.model_validate(data).schedules
+
+    async def dlp_programs(
+        self, *, extra_headers: dict[str, str] | None = None
+    ) -> GetDlpProgramsResponse:
+        """Async :meth:`IncentiveProgramsResource.dlp_programs`."""
+        data = await self._get("/dlp_programs", extra_headers=extra_headers)
+        return GetDlpProgramsResponse.model_validate(data)

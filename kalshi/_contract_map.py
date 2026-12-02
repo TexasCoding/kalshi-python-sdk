@@ -439,6 +439,18 @@ CONTRACT_MAP: list[ContractEntry] = [
         spec_schema="GetIncentiveSchedulesResponse",
     ),
     ContractEntry(
+        sdk_model="kalshi.models.incentive_programs.DlpBiddingProgram",
+        spec_schema="DlpBiddingProgram",
+    ),
+    ContractEntry(
+        sdk_model="kalshi.models.incentive_programs.DlpIncentivizedProgram",
+        spec_schema="DlpIncentivizedProgram",
+    ),
+    ContractEntry(
+        sdk_model="kalshi.models.incentive_programs.GetDlpProgramsResponse",
+        spec_schema="GetDlpProgramsResponse",
+    ),
+    ContractEntry(
         sdk_model="kalshi.models.portfolio.TotalRestingOrderValue",
         spec_schema="GetPortfolioRestingOrderTotalValueResponse",
         notes="total_resting_order_value in cents + IndexedBalance breakdown",
@@ -830,6 +842,16 @@ WS_CONTRACT_MAP: list[ContractEntry] = [
         notes="New v3.20.0 message (#385); rides the market_lifecycle_v2 channel.",
     ),
     ContractEntry(
+        sdk_model="kalshi.ws.models.milestone.MilestoneUpdatedPayload",
+        spec_schema="milestoneUpdatedPayload",
+        notes="New #594 message; rides the market_lifecycle_v2 channel.",
+    ),
+    ContractEntry(
+        sdk_model="kalshi.ws.models.cover.CoverMarketLifecyclePayload",
+        spec_schema="coverMarketLifecyclePayload",
+        notes="Cover market lifecycle (#594); same msg shape as market_lifecycle_v2.",
+    ),
+    ContractEntry(
         sdk_model="kalshi.ws.models.market_positions.MarketPositionsPayload",
         spec_schema="marketPositionPayload",
         notes="Aligned to spec v0.14.0 (2026-04-19): envelope type is "
@@ -1160,6 +1182,14 @@ PERPS_CONTRACT_MAP: list[ContractEntry] = [
     ContractEntry(
         sdk_model="kalshi.perps.models.fcm.UpdateFCMNotionalRiskLimitRequest",
         spec_schema="UpdateFCMNotionalRiskLimitRequest",
+    ),
+    ContractEntry(
+        sdk_model="kalshi.perps.models.fcm.GetFCMIMCapResponse",
+        spec_schema="GetFCMIMCapResponse",
+    ),
+    ContractEntry(
+        sdk_model="kalshi.perps.models.fcm.UpdateFCMIMCapRequest",
+        spec_schema="UpdateFCMIMCapRequest",
     ),
     ContractEntry(
         sdk_model="kalshi.perps.models.fcm.CreateMarginFCMPositionTransferRequest",

@@ -1066,6 +1066,11 @@ METHOD_ENDPOINT_MAP: list[MethodEndpointEntry] = [
         http_method="GET",
         path_template="/incentive_schedules",
     ),
+    MethodEndpointEntry(
+        sdk_method="kalshi.resources.incentive_programs.IncentiveProgramsResource.dlp_programs",
+        http_method="GET",
+        path_template="/dlp_programs",
+    ),
     # ── search ──────────────────────────────────────────────────────────────
     MethodEndpointEntry(
         sdk_method="kalshi.resources.search.SearchResource.tags_by_categories",
@@ -1543,6 +1548,28 @@ EXCLUSIONS: dict[tuple[str, str], Exclusion] = {
         kind="server_omits_despite_required",
     ),
     (
+        "kalshi.models.incentive_programs.GetDlpProgramsResponse",
+        "bidding_periods",
+    ): Exclusion(
+        reason=(
+            "spec marks bidding_periods required; SDK defaults to [] so a "
+            "missing or null array parses as an empty list, matching "
+            "GetIncentiveSchedulesResponse (22.19.0)."
+        ),
+        kind="server_omits_despite_required",
+    ),
+    (
+        "kalshi.models.incentive_programs.GetDlpProgramsResponse",
+        "incentivized_series",
+    ): Exclusion(
+        reason=(
+            "spec marks incentivized_series required; SDK defaults to [] so a "
+            "missing or null array parses as an empty list, matching "
+            "GetIncentiveSchedulesResponse (22.19.0)."
+        ),
+        kind="server_omits_despite_required",
+    ),
+    (
         "kalshi.models.markets.GetWeatherPointAvailabilityResponse",
         "max_window_days",
     ): Exclusion(
@@ -1948,6 +1975,22 @@ PERPS_METHOD_ENDPOINT_MAP: list[MethodEndpointEntry] = [
         sdk_method="kalshi.perps.resources.fcm.FcmResource.delete_notional_risk_limit",
         http_method="DELETE",
         path_template="/margin/fcm/notional_risk_limit",
+    ),
+    MethodEndpointEntry(
+        sdk_method="kalshi.perps.resources.fcm.FcmResource.get_im_cap",
+        http_method="GET",
+        path_template="/margin/fcm/im_cap",
+    ),
+    MethodEndpointEntry(
+        sdk_method="kalshi.perps.resources.fcm.FcmResource.update_im_cap",
+        http_method="PUT",
+        path_template="/margin/fcm/im_cap",
+        request_body_schema="#/components/schemas/UpdateFCMIMCapRequest",
+    ),
+    MethodEndpointEntry(
+        sdk_method="kalshi.perps.resources.fcm.FcmResource.delete_im_cap",
+        http_method="DELETE",
+        path_template="/margin/fcm/im_cap",
     ),
     MethodEndpointEntry(
         sdk_method="kalshi.perps.resources.fcm.FcmResource.transfer_position",
@@ -2444,6 +2487,47 @@ PERPS_EXCLUSIONS: dict[tuple[str, str], Exclusion] = {
     ): Exclusion(
         reason="client-side page cap, no wire counterpart",
         kind="client_only",
+    ),
+    ("kalshi.perps.klear.models.margin.ObligationEntry", "obligation_type"): Exclusion(
+        reason=(
+            "spec marks obligation_type required; the SDK keeps it optional "
+            "(None when absent) so payloads and fixtures predating the field "
+            "still validate and the change ships as a minor release (22.19.0)."
+        ),
+        kind="server_omits_despite_required",
+    ),
+    (
+        "kalshi.perps.klear.models.margin.CorporateActionPaymentDetail",
+        "withholding_fp",
+    ): Exclusion(
+        reason=(
+            "spec marks withholding_fp required; the SDK keeps it optional "
+            "(None when absent) so payloads and fixtures predating the field "
+            "still validate and the change ships as a minor release (22.19.0)."
+        ),
+        kind="server_omits_despite_required",
+    ),
+    (
+        "kalshi.perps.klear.models.margin.CorporateActionPaymentDetail",
+        "withholding_rate_bps",
+    ): Exclusion(
+        reason=(
+            "spec marks withholding_rate_bps required; the SDK keeps it optional "
+            "(None when absent) so payloads and fixtures predating the field "
+            "still validate and the change ships as a minor release (22.19.0)."
+        ),
+        kind="server_omits_despite_required",
+    ),
+    (
+        "kalshi.perps.klear.models.margin.CorporateActionPaymentDetail",
+        "withholding_reason",
+    ): Exclusion(
+        reason=(
+            "spec marks withholding_reason required; the SDK keeps it optional "
+            "(None when absent) so payloads and fixtures predating the field "
+            "still validate and the change ships as a minor release (22.19.0)."
+        ),
+        kind="server_omits_despite_required",
     ),
     # Spec marks each additive *_fp dollar string required next to its integer
     # *_centicents field. The SDK keeps *_fp optional so a centicents-only

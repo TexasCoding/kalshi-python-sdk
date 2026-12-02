@@ -34,11 +34,13 @@ from kalshi.ws.models.cfbenchmarks import (
     CFBenchmarksValueMessage,
 )
 from kalshi.ws.models.communications import CommunicationsMessage
+from kalshi.ws.models.cover import CoverMarketLifecycleMessage
 from kalshi.ws.models.ebattle import EbattleScoresMatchlistMessage, EbattleScoresMessage
 from kalshi.ws.models.event_fee import EventFeeUpdateMessage
 from kalshi.ws.models.fill import FillMessage
 from kalshi.ws.models.market_lifecycle import MarketLifecycleMessage
 from kalshi.ws.models.market_positions import MarketPositionsMessage
+from kalshi.ws.models.milestone import MilestoneUpdatedMessage
 from kalshi.ws.models.multivariate import MultivariateLifecycleMessage
 from kalshi.ws.models.order_group import OrderGroupMessage
 from kalshi.ws.models.orderbook_delta import OrderbookDeltaMessage, OrderbookSnapshotMessage
@@ -843,12 +845,15 @@ class KalshiWebSocket:
 
     async def subscribe_market_lifecycle(
         self, *, tickers: list[str] | None = None, maxsize: int = 1000,
-    ) -> AsyncIterator[MarketLifecycleMessage | EventFeeUpdateMessage]:
+    ) -> AsyncIterator[
+        MarketLifecycleMessage | EventFeeUpdateMessage | MilestoneUpdatedMessage
+    ]:
         """Subscribe to the market_lifecycle_v2 channel.
 
-        Yields :class:`MarketLifecycleMessage` for lifecycle events and
-        :class:`EventFeeUpdateMessage` for ``event_fee_update`` frames — both
-        ride this channel. Discriminate on the ``.type`` field.
+        Yields :class:`MarketLifecycleMessage` for lifecycle events,
+        :class:`EventFeeUpdateMessage` for ``event_fee_update`` frames, and
+        :class:`MilestoneUpdatedMessage` for ``milestone_updated`` frames —
+        all ride this channel. Discriminate on the ``.type`` field.
         """
         params: dict[str, Any] = {}
         if tickers:
@@ -863,6 +868,19 @@ class KalshiWebSocket:
     ) -> AsyncIterator[MultivariateLifecycleMessage]:
         return await self._do_subscribe(
             "multivariate_market_lifecycle",
+            overflow=OverflowStrategy.DROP_OLDEST, maxsize=maxsize,
+        )
+
+    async def subscribe_cover_market_lifecycle(
+        self, *, maxsize: int = 1000,
+    ) -> AsyncIterator[CoverMarketLifecycleMessage]:
+        """Subscribe to the cover_market_lifecycle channel (KXRFQ cover markets).
+
+        Cover markets (tickers starting with ``KXRFQ``) are omitted from
+        ``market_lifecycle_v2``. ``market_ticker`` filters are not supported.
+        """
+        return await self._do_subscribe(
+            "cover_market_lifecycle",
             overflow=OverflowStrategy.DROP_OLDEST, maxsize=maxsize,
         )
 

@@ -67,6 +67,7 @@ _CHANNEL_PARAMS: dict[str, frozenset[str]] = {
         }
     ),
     "multivariate_market_lifecycle": frozenset(),
+    "cover_market_lifecycle": frozenset(),
     "communications": frozenset({"shard_factor", "shard_key"}),
     # CF Benchmarks index value feed: seeded with index_ids only — market_*
     # params are not supported on this channel.

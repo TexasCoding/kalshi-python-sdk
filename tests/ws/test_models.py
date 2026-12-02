@@ -30,6 +30,7 @@ from kalshi.ws.models.communications import (
     RfqBatchCreatedPayload,
     RfqCreatedPayload,
 )
+from kalshi.ws.models.cover import CoverMarketLifecycleMessage
 from kalshi.ws.models.ebattle import (
     EbattleScoresMatchlistMessage,
     EbattleScoresMessage,
@@ -37,6 +38,7 @@ from kalshi.ws.models.ebattle import (
 from kalshi.ws.models.fill import FillMessage, FillPayload
 from kalshi.ws.models.market_lifecycle import MarketLifecycleMessage
 from kalshi.ws.models.market_positions import MarketPositionsMessage, MarketPositionsPayload
+from kalshi.ws.models.milestone import MilestoneUpdatedMessage
 from kalshi.ws.models.multivariate import (
     MultivariateLifecycleMessage,
 )
@@ -831,6 +833,91 @@ class TestMultivariateModel:
         assert msg.type == "multivariate_market_lifecycle"
         assert msg.msg.event_type == "created"
         assert msg.msg.title == "Test Market"
+
+
+# ---------- Cover market lifecycle ----------
+
+
+class TestCoverMarketLifecycleModel:
+    def test_cover_market_lifecycle_determined(self) -> None:
+        raw = {
+            "type": "cover_market_lifecycle",
+            "sid": 16,
+            "seq": 4,
+            "msg": {
+                "market_ticker": "KXRFQRAINHOURS-35242N101831W-26DEC0106Z-12H-G0",
+                "determination_ts": 1796155200,
+                "result": "no",
+                "settlement_value": "0.0000",
+                "event_type": "determined",
+            },
+        }
+        msg = CoverMarketLifecycleMessage.model_validate(raw)
+        assert msg.type == "cover_market_lifecycle"
+        assert msg.msg.event_type == "determined"
+        assert msg.msg.result == "no"
+        assert msg.msg.settlement_value == Decimal("0.0000")
+        assert msg.msg.additional_metadata is None
+
+    def test_cover_market_lifecycle_created_omits_additional_metadata(self) -> None:
+        raw = {
+            "type": "cover_market_lifecycle",
+            "sid": 16,
+            "msg": {
+                "event_type": "created",
+                "market_ticker": "KXRFQ-1",
+                "exchange_index": 1,
+                "open_ts": 1700000000,
+                "close_ts": 1700100000,
+                "price_level_structure": "linear_cent",
+            },
+        }
+        msg = CoverMarketLifecycleMessage.model_validate(raw)
+        assert msg.seq is None
+        assert msg.msg.exchange_index == 1
+        assert msg.msg.additional_metadata is None
+
+
+# ---------- Milestone updated ----------
+
+
+class TestMilestoneUpdatedModel:
+    def test_parse_milestone_updated(self) -> None:
+        raw = {
+            "type": "milestone_updated",
+            "sid": 5,
+            "seq": 11,
+            "msg": {
+                "milestone_id": "39e357c5-c153-5faf-89a2-59d1bb1edd72",
+                "last_updated_ts_us": 1796140552100001,
+                "milestone": {
+                    "id": "39e357c5-c153-5faf-89a2-59d1bb1edd72",
+                    "category": "Sports",
+                    "type": "football_game",
+                    "details": {"home_team_id": "abc"},
+                },
+            },
+        }
+        msg = MilestoneUpdatedMessage.model_validate(raw)
+        assert msg.type == "milestone_updated"
+        assert msg.msg.milestone_id == "39e357c5-c153-5faf-89a2-59d1bb1edd72"
+        assert msg.msg.last_updated_ts_us == 1796140552100001
+        assert msg.msg.milestone["type"] == "football_game"
+        assert msg.msg.milestone["details"]["home_team_id"] == "abc"
+
+    def test_milestone_updated_no_seq(self) -> None:
+        raw = {
+            "type": "milestone_updated",
+            "sid": 5,
+            "msg": {
+                "milestone_id": "m1",
+                "last_updated_ts_us": 1,
+                "milestone": {},
+            },
+        }
+        msg = MilestoneUpdatedMessage.model_validate(raw)
+        assert msg.seq is None
+        assert msg.msg.milestone == {}
 
 
 # ---------- Communications ----------

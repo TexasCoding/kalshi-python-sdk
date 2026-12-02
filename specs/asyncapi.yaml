@@ -313,11 +313,11 @@ channels:
     address: market_lifecycle_v2
     title: Market & Event Lifecycle
     description: |
-      Market state changes and event creation notifications.
+      Market state changes, event creation notifications, and milestone metadata updates.
 
       **Requirements:**
       - No additional channel-level authentication beyond the authenticated WebSocket connection
-      - Receives all market and event lifecycle notifications (`market_ticker` filters are not supported)
+      - Receives lifecycle notifications for all markets and events except multivariate ones (tickers starting with `KXMVE`, sent on `multivariate_market_lifecycle`) and cover markets (tickers starting with `KXRFQ`, sent on `cover_market_lifecycle`); `market_ticker` filters are not supported
       - Event creation notifications
 
       **Use case:** Tracking market lifecycle including creation, de(activation), close date changes, determination, settlement, price level structure changes, and metadata updates
@@ -328,6 +328,8 @@ channels:
         $ref: '#/components/messages/marketMetadataUpdated'
       eventLifecycle:
         $ref: '#/components/messages/eventLifecycle'
+      milestoneUpdated:
+        $ref: '#/components/messages/milestoneUpdated'
       eventFeeUpdate:
         $ref: '#/components/messages/eventFeeUpdate'
 
@@ -347,6 +349,25 @@ channels:
     messages:
       multivariateMarketLifecycle:
         $ref: '#/components/messages/multivariateMarketLifecycle'
+      eventLifecycle:
+        $ref: '#/components/messages/eventLifecycle'
+
+  cover_market_lifecycle:
+    address: cover_market_lifecycle
+    title: Cover Market & Event Lifecycle
+    description: |
+      Cover market state changes and event creation notifications. Cover markets, such as the weather and concert cover markets, are created when a user requests them, and their tickers start with `KXRFQ`. `market_lifecycle_v2` leaves them out. A `created` message carries the market's schedule, exchange index and price level structure but no `additional_metadata`; read the market's title, rules and strike from `GET /markets/{ticker}`.
+
+      **Requirements:**
+      - No additional channel-level authentication beyond the authenticated WebSocket connection
+      - Receives all cover market lifecycle notifications (`market_ticker` filters are not supported)
+      - Only emits lifecycle updates for markets and events whose tickers start with `KXRFQ`
+      - Event creation notifications
+
+      **Use case:** Tracking cover market lifecycle including creation, de(activation), close date changes, determination, settlement
+    messages:
+      coverMarketLifecycle:
+        $ref: '#/components/messages/coverMarketLifecycle'
       eventLifecycle:
         $ref: '#/components/messages/eventLifecycle'
 
@@ -1087,6 +1108,17 @@ operations:
     tags:
       - name: market-data
 
+  receiveMilestoneUpdated:
+    action: send
+    title: Milestone Updated
+    summary: Receive updates to the metadata of an existing milestone
+    channel:
+      $ref: '#/channels/market_lifecycle_v2'
+    messages:
+      - $ref: '#/channels/market_lifecycle_v2/messages/milestoneUpdated'
+    tags:
+      - name: market-data
+
   receiveEventFeeUpdate:
     action: send
     title: Event Fee Override Update
@@ -1117,6 +1149,28 @@ operations:
       $ref: '#/channels/multivariate_market_lifecycle'
     messages:
       - $ref: '#/channels/multivariate_market_lifecycle/messages/eventLifecycle'
+    tags:
+      - name: market-data
+
+  receiveCoverMarketLifecycle:
+    action: send
+    title: Cover Market Lifecycle Event
+    summary: Receive cover market lifecycle updates (open, close, determination, etc.)
+    channel:
+      $ref: '#/channels/cover_market_lifecycle'
+    messages:
+      - $ref: '#/channels/cover_market_lifecycle/messages/coverMarketLifecycle'
+    tags:
+      - name: market-data
+
+  receiveCoverEventLifecycle:
+    action: send
+    title: Cover Event Lifecycle
+    summary: Receive cover event creation notifications
+    channel:
+      $ref: '#/channels/cover_market_lifecycle'
+    messages:
+      - $ref: '#/channels/cover_market_lifecycle/messages/eventLifecycle'
     tags:
       - name: market-data
 
@@ -1461,6 +1515,13 @@ components:
             cmd: subscribe
             params:
               channels: ["multivariate_market_lifecycle"]
+        - name: subscribeCoverMarketLifecycle
+          summary: Subscribe to market lifecycle events for all cover markets
+          payload:
+            id: 17
+            cmd: subscribe
+            params:
+              channels: ["cover_market_lifecycle"]
         - name: subscribeCommunications
           summary: Subscribe to communications (RFQs and quotes)
           payload:
@@ -2316,6 +2377,28 @@ components:
                 expected_expiration_ts: 1774029600
               event_type: "created"
 
+    coverMarketLifecycle:
+      name: cover_market_lifecycle
+      title: Cover Market Lifecycle
+      summary: Cover market lifecycle events (created, activated, deactivated, close_date_updated, determined, settled)
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/coverMarketLifecyclePayload'
+      examples:
+        - name: coverMarketDetermined
+          summary: Cover market determined event
+          payload:
+            type: cover_market_lifecycle
+            sending_ts_ms: 1669149841234
+            sid: 16
+            seq: 4
+            msg:
+              market_ticker: "KXRFQRAINHOURS-35242N101831W-26DEC0106Z-12H-G0"
+              determination_ts: 1796155200
+              result: "no"
+              settlement_value: "0.0000"
+              event_type: "determined"
+
     eventLifecycle:
       name: event_lifecycle
       title: Event Lifecycle
@@ -2338,6 +2421,42 @@ components:
               subtitle: "Jan 25 at 21:50"
               collateral_return_type: "MECNET"
               series_ticker: "KXQUICKSETTLE"
+
+    milestoneUpdated:
+      name: milestone_updated
+      title: Milestone Updated
+      summary: A public field on an existing milestone changed
+      description: |
+        Emitted when a field returned by `GET /milestones/{milestone_id}` other than `last_updated_ts` changes.
+        Carries the complete public milestone as returned by Get Milestone, including milestone-specific fields in `details`.
+        Delivery is best effort. See the [market lifecycle guide](https://docs.kalshi.com/getting_started/market_lifecycle#websocket) for revision handling and REST reconciliation.
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/milestoneUpdatedPayload'
+      examples:
+        - name: correctedHomeAndAway
+          payload:
+            type: milestone_updated
+            sending_ts_ms: 1796140552692
+            sid: 5
+            seq: 11
+            msg:
+              milestone_id: "39e357c5-c153-5faf-89a2-59d1bb1edd72"
+              last_updated_ts_us: 1796140552100001
+              milestone:
+                id: "39e357c5-c153-5faf-89a2-59d1bb1edd72"
+                category: "Sports"
+                type: "football_game"
+                start_date: "2026-12-05T18:00:00Z"
+                related_event_tickers: ["KXNCAAFGAME-26DEC05TTUTAH"]
+                primary_event_tickers: ["KXNCAAFGAME-26DEC05TTUTAH"]
+                title: "Texas Tech at Utah"
+                notification_message: "Game starts soon"
+                details:
+                  home_team_id: "721c6368-9a6a-47f1-8fdb-302f25594b6e"
+                  away_team_id: "8c2bb3a9-6c76-47f6-8ccb-eef514f2d166"
+                source_ids: {}
+                last_updated_ts: "2026-12-01T15:55:52.100001Z"
 
     eventFeeUpdate:
       name: event_fee_update
@@ -3022,7 +3141,7 @@ components:
               description: List of channels to subscribe to
               items:
                 type: string
-                enum: ["orderbook_delta", "ticker", "trade", "fill", "market_positions", "market_lifecycle_v2", "multivariate_market_lifecycle", "communications", "order_group_updates", "user_orders", "cfbenchmarks_value", "cfbenchmarks_value_5hz", "pyth_value", "ebattle_scores"]
+                enum: ["orderbook_delta", "ticker", "trade", "fill", "market_positions", "market_lifecycle_v2", "multivariate_market_lifecycle", "cover_market_lifecycle", "communications", "order_group_updates", "user_orders", "cfbenchmarks_value", "cfbenchmarks_value_5hz", "pyth_value", "ebattle_scores"]
               minItems: 1
             market_ticker:
               description: 'Subscribe to a single market. Type: string. Example: "KXBTCD-25AUG0517-T114999.99" (mutually exclusive with market_tickers)'
@@ -4225,6 +4344,72 @@ components:
         sending_ts_ms:
           $ref: '#/components/schemas/sendingTimestampMs'
 
+    coverMarketLifecyclePayload:
+      type: object
+      required: ["type", "sid", "seq", "msg"]
+      properties:
+        type:
+          type: string
+          const: "cover_market_lifecycle"
+        sid:
+          $ref: '#/components/schemas/subscriptionId'
+        seq:
+          $ref: '#/components/schemas/sequenceNumber'
+        msg:
+          type: object
+          required: ["market_ticker", "event_type"]
+          properties:
+            market_ticker:
+              $ref: '#/components/schemas/marketTicker'
+              description: Unique identifier for markets. This is what you use to differentiate updates for different markets
+            exchange_index:
+              type: integer
+              description: Optional - This key will ONLY exist when the market is created. Identifier for the exchange shard the market lives on
+              x-rust-type: i32
+            open_ts:
+              type: integer
+              description: Optional - This key will ONLY exist when the market is created. Unix timestamp for when the market opened (in seconds)
+              format: int64
+            close_ts:
+              type: integer
+              description: Optional - This key will ONLY exist when the market is created OR when the close date is updated. Unix timestamp for when the market is scheduled to close (in seconds). Will be updated in case of early determination markets
+              format: int64
+            determination_ts:
+              type: integer
+              description: Optional - This key will ONLY exist when the market is determined. Unix timestamp for when the market is determined (in seconds)
+              format: int64
+            settled_ts:
+              type: integer
+              description: Optional - This key will ONLY exist when the market is settled. Unix timestamp for when the market is settled (in seconds)
+              format: int64
+            result:
+              type: string
+              description: Optional - This key will ONLY exist when the market is determined. Result of the market
+            settlement_value:
+              type: string
+              description: Optional - This key will ONLY exist when the market is determined. Settlement value of the market in fixed-point dollars (e.g. "0.5000")
+              x-rust-type: common::types::Price
+              x-rust-serialize-with: ws::dto::serde_money::serialize_option_price_dollars
+            is_deactivated:
+              type: boolean
+              description: Optional - This key will ONLY exist when the market is paused/unpaused. Boolean flag to indicate if trading is paused on an open market. This should only be interpreted for an open market
+            event_type:
+              type: string
+              description: |
+                Field to annotate which of the event type this event is for:
+                - `created` - Market created
+                - `activated` - Market activated
+                - `deactivated` - Market deactivated
+                - `close_date_updated` - Market close date updated
+                - `determined` - Market determined
+                - `settled` - Market settled
+              enum: ["created", "deactivated", "activated", "close_date_updated", "determined", "settled"]
+            price_level_structure:
+              $ref: '#/components/schemas/lifecyclePriceLevelStructure'
+              description: Optional - The market price level structure on creation
+        sending_ts_ms:
+          $ref: '#/components/schemas/sendingTimestampMs'
+
     lifecycleAdditionalMetadata:
       type: object
       required: ["name", "title", "yes_sub_title", "no_sub_title", "rules_primary", "rules_secondary", "can_close_early", "event_ticker", "expected_expiration_ts"]
@@ -4349,6 +4534,34 @@ components:
             strike_period:
               type: string
               description: Optional - String to indicate the strike period of the event if there is one
+        sending_ts_ms:
+          $ref: '#/components/schemas/sendingTimestampMs'
+
+    milestoneUpdatedPayload:
+      type: object
+      required: ["type", "sid", "seq", "msg"]
+      properties:
+        type:
+          type: string
+          const: "milestone_updated"
+        sid:
+          $ref: '#/components/schemas/subscriptionId'
+        seq:
+          $ref: '#/components/schemas/sequenceNumber'
+        msg:
+          type: object
+          required: ["milestone_id", "last_updated_ts_us", "milestone"]
+          properties:
+            milestone_id:
+              type: string
+              description: ID used by Get Milestone
+            last_updated_ts_us:
+              type: integer
+              format: int64
+              description: The milestone's last_updated_ts at this update, in Unix microseconds
+            milestone:
+              type: object
+              description: The complete public Milestone object from GET /milestones/{milestone_id} at this revision.
         sending_ts_ms:
           $ref: '#/components/schemas/sendingTimestampMs'
 

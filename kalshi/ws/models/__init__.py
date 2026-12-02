@@ -28,6 +28,10 @@ from kalshi.ws.models.communications import (
     RfqCreatedPayload,
     RfqDeletedPayload,
 )
+from kalshi.ws.models.cover import (
+    CoverMarketLifecycleMessage,
+    CoverMarketLifecyclePayload,
+)
 from kalshi.ws.models.ebattle import (
     EbattleScoresMatchlistMessage,
     EbattleScoresMatchlistPayload,
@@ -46,6 +50,10 @@ from kalshi.ws.models.market_lifecycle import (
 from kalshi.ws.models.market_positions import (
     MarketPositionsMessage,
     MarketPositionsPayload,
+)
+from kalshi.ws.models.milestone import (
+    MilestoneUpdatedMessage,
+    MilestoneUpdatedPayload,
 )
 from kalshi.ws.models.multivariate import (
     MultivariateLifecycleMessage,
@@ -79,6 +87,9 @@ __all__ = [
     "CFBenchmarksValuePayload",
     # Communications
     "CommunicationsMessage",
+    # Cover market lifecycle
+    "CoverMarketLifecycleMessage",
+    "CoverMarketLifecyclePayload",
     # eBattle scores
     "EbattleScoresMatchlistMessage",
     "EbattleScoresMatchlistPayload",
@@ -98,6 +109,9 @@ __all__ = [
     # Market positions
     "MarketPositionsMessage",
     "MarketPositionsPayload",
+    # Milestone updated
+    "MilestoneUpdatedMessage",
+    "MilestoneUpdatedPayload",
     # Multivariate
     "MultivariateLifecycleMessage",
     "OkMessage",

@@ -139,12 +139,16 @@ page = client.portfolio.settlements(
     limit=200,
 )
 for s in page:
-    print(s.ticker, s.settled_at, s.market_result, s.revenue)
+    print(s.ticker, s.settled_at, s.market_result, s.revenue, s.value_dollars)
 
 # Or:
 for s in client.portfolio.settlements_all():
     ...
 ```
+
+`value` is integer cents (deprecated). `value_dollars` is the exact
+fixed-point payout of a single yes contract; omitted, like `value`, when
+the market has no recorded settlement value.
 
 Standard `Page[Settlement]` pagination — see [Pagination](../pagination.md).
 

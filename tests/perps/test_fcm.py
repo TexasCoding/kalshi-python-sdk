@@ -23,6 +23,8 @@ from kalshi.perps.models.fcm import (
     CreateMarginFCMPositionTransferResponse,
     CreateMarginFCMSubtraderRequest,
     CreateMarginFCMSubtraderResponse,
+    GetFCMIMCapResponse,
+    UpdateFCMIMCapRequest,
     UpdateFCMNotionalRiskLimitRequest,
     UpdateFCMSubtraderRiskControlsRequest,
 )
@@ -489,6 +491,164 @@ class TestFcmNotionalRiskLimit:
         await async_perps_client.fcm.delete_notional_risk_limit()
         assert json.loads(put.calls[0].request.content) == {
             "notional_value_risk_limit": "2.00",
+        }
+        assert delete.called
+
+
+class TestUpdateFCMIMCapRequest:
+    def test_serializes(self) -> None:
+        req = UpdateFCMIMCapRequest(im_cap=Decimal("10000000.0000"))
+        assert req.model_dump(exclude_none=True, by_alias=True, mode="json") == {
+            "im_cap": "10000000.0000",
+        }
+
+    def test_zero_allowed(self) -> None:
+        req = UpdateFCMIMCapRequest(im_cap=Decimal("0"))
+        assert req.model_dump(exclude_none=True, by_alias=True, mode="json") == {
+            "im_cap": "0",
+        }
+
+    def test_rejects_negative(self) -> None:
+        with pytest.raises(ValidationError):
+            UpdateFCMIMCapRequest(im_cap=Decimal("-1.00"))
+
+    def test_forbids_extra(self) -> None:
+        with pytest.raises(ValidationError):
+            UpdateFCMIMCapRequest(  # type: ignore[call-arg]
+                im_cap=Decimal("1.00"),
+                phantom=1,
+            )
+
+
+class TestGetFCMIMCapResponse:
+    def test_parses_both_fields(self) -> None:
+        resp = GetFCMIMCapResponse.model_validate(
+            {"im_cap": "10000000.0000", "current_im": "1312.4500"}
+        )
+        assert resp.im_cap == Decimal("10000000.0000")
+        assert resp.current_im == Decimal("1312.4500")
+
+    def test_omitted_fields_are_none(self) -> None:
+        resp = GetFCMIMCapResponse.model_validate({})
+        assert resp.im_cap is None
+        assert resp.current_im is None
+
+
+class TestFcmImCap:
+    @respx.mock
+    def test_get(self, perps_client: PerpsClient) -> None:
+        route = respx.get(f"{BASE}/margin/fcm/im_cap").mock(
+            return_value=httpx.Response(
+                200,
+                json={"im_cap": "10000000.0000", "current_im": "1312.4500"},
+            )
+        )
+        resp = perps_client.fcm.get_im_cap()
+        assert resp.im_cap == Decimal("10000000.0000")
+        assert resp.current_im == Decimal("1312.4500")
+        assert route.called
+
+    @respx.mock
+    def test_get_omitted_fields(self, perps_client: PerpsClient) -> None:
+        respx.get(f"{BASE}/margin/fcm/im_cap").mock(
+            return_value=httpx.Response(200, json={})
+        )
+        resp = perps_client.fcm.get_im_cap()
+        assert resp.im_cap is None
+        assert resp.current_im is None
+
+    @respx.mock
+    def test_get_server_404(self, perps_client: PerpsClient) -> None:
+        respx.get(f"{BASE}/margin/fcm/im_cap").mock(
+            return_value=httpx.Response(404, json={"message": "no margined account"})
+        )
+        with pytest.raises(Exception):  # noqa: B017 — mapped not-found error
+            perps_client.fcm.get_im_cap()
+
+    def test_get_unauthenticated(self) -> None:
+        client = PerpsClient(config=PerpsConfig.demo(max_retries=0))
+        with pytest.raises(AuthRequiredError):
+            client.fcm.get_im_cap()
+
+    @respx.mock
+    def test_update_kwargs(self, perps_client: PerpsClient) -> None:
+        route = respx.put(f"{BASE}/margin/fcm/im_cap").mock(
+            return_value=httpx.Response(200, json={})
+        )
+        assert perps_client.fcm.update_im_cap(im_cap=Decimal("10000000.0000")) is None
+        assert json.loads(route.calls[0].request.content) == {
+            "im_cap": "10000000.0000",
+        }
+
+    @respx.mock
+    def test_update_request_model(self, perps_client: PerpsClient) -> None:
+        route = respx.put(f"{BASE}/margin/fcm/im_cap").mock(
+            return_value=httpx.Response(200, json={})
+        )
+        req = UpdateFCMIMCapRequest(im_cap=Decimal("10.00"))
+        perps_client.fcm.update_im_cap(request=req)
+        assert json.loads(route.calls[0].request.content) == {
+            "im_cap": "10.00",
+        }
+
+    def test_update_requires_args(self, perps_client: PerpsClient) -> None:
+        with pytest.raises(TypeError, match="update_im_cap"):
+            perps_client.fcm.update_im_cap()  # type: ignore[call-overload]
+
+    @respx.mock
+    def test_update_server_400(self, perps_client: PerpsClient) -> None:
+        respx.put(f"{BASE}/margin/fcm/im_cap").mock(
+            return_value=httpx.Response(400, json={"message": "above Kalshi ceiling"})
+        )
+        with pytest.raises(Exception):  # noqa: B017 — mapped validation error
+            perps_client.fcm.update_im_cap(im_cap=Decimal("999999.0000"))
+
+    def test_update_unauthenticated(self) -> None:
+        client = PerpsClient(config=PerpsConfig.demo(max_retries=0))
+        with pytest.raises(AuthRequiredError):
+            client.fcm.update_im_cap(im_cap=Decimal("1"))
+
+    @respx.mock
+    def test_delete(self, perps_client: PerpsClient) -> None:
+        route = respx.delete(f"{BASE}/margin/fcm/im_cap").mock(
+            return_value=httpx.Response(200, json={})
+        )
+        assert perps_client.fcm.delete_im_cap() is None
+        assert route.called
+        assert route.calls[0].request.content == b""
+
+    @respx.mock
+    def test_delete_server_401(self, perps_client: PerpsClient) -> None:
+        respx.delete(f"{BASE}/margin/fcm/im_cap").mock(
+            return_value=httpx.Response(401, json={"message": "unauthorized"})
+        )
+        with pytest.raises(Exception):  # noqa: B017 — mapped auth error
+            perps_client.fcm.delete_im_cap()
+
+    def test_delete_unauthenticated(self) -> None:
+        client = PerpsClient(config=PerpsConfig.demo(max_retries=0))
+        with pytest.raises(AuthRequiredError):
+            client.fcm.delete_im_cap()
+
+    @respx.mock
+    async def test_async_roundtrip(self, async_perps_client: AsyncPerpsClient) -> None:
+        get = respx.get(f"{BASE}/margin/fcm/im_cap").mock(
+            return_value=httpx.Response(200, json={"im_cap": "5.0000"})
+        )
+        put = respx.put(f"{BASE}/margin/fcm/im_cap").mock(
+            return_value=httpx.Response(200, json={})
+        )
+        delete = respx.delete(f"{BASE}/margin/fcm/im_cap").mock(
+            return_value=httpx.Response(200, json={})
+        )
+        resp = await async_perps_client.fcm.get_im_cap()
+        assert resp.im_cap == Decimal("5.0000")
+        assert resp.current_im is None
+        await async_perps_client.fcm.update_im_cap(im_cap=Decimal("2.00"))
+        await async_perps_client.fcm.delete_im_cap()
+        assert get.called
+        assert json.loads(put.calls[0].request.content) == {
+            "im_cap": "2.00",
         }
         assert delete.called
 

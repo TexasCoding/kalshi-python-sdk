@@ -248,6 +248,9 @@ class CorporateActionPaymentDetail(BaseModel):
     pre_split_price_centicents: int | None = None
     post_split_price_centicents: int | None = None
     exchange_ts: AwareDatetime | None = None
+    withholding_fp: DollarDecimal | None = None
+    withholding_rate_bps: int | None = None
+    withholding_reason: str | None = None
 
     model_config = {"extra": "allow", "populate_by_name": True}
 
@@ -283,6 +286,7 @@ class ObligationEntry(BaseModel):
     last_updated_ts: AwareDatetime
     # Spec (perps SCM) added a required ``asset_class`` on ``ObligationInfo``.
     asset_class: AssetClassLiteral
+    obligation_type: str | None = None
     # From the inline allOf object.
     receives: NullableList[ObligationReceiveInfo]
     settlement_details: NullableList[SettlementDetail]

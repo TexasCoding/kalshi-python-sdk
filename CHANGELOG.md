@@ -2,6 +2,43 @@
 
 All notable changes to kalshi-sdk will be documented in this file.
 
+## 22.19.0 — 2026-12-02
+
+Reconciles nightly spec drift (#594). Additive only. No breaking changes.
+Synced OpenAPI 3.39.0 / AsyncAPI / perps / SCM specs.
+
+### Added
+
+- Perps FCM **`fcm.get_im_cap()`** / **`update_im_cap(*, im_cap=)`** /
+  **`delete_im_cap()`** (sync + async) — `GET`/`PUT`/`DELETE
+  /margin/fcm/im_cap`. Auth required. PUT/DELETE are never retried.
+  `GetFCMIMCapResponse.im_cap` and `current_im` are optional
+  `DollarDecimal` (wire names `im_cap` / `current_im`, no `_dollars`
+  suffix; both absent when unset or unavailable). PUT body is
+  `UpdateFCMIMCapRequest` (`extra="forbid"`); returns no body.
+- Core **`incentive_programs.dlp_programs()`** (sync + async) —
+  `GET /dlp_programs`. Public. Returns `GetDlpProgramsResponse` with
+  `bidding_periods` and `incentivized_series` (null/missing lists parse
+  as `[]`).
+- Core **`Settlement.value_dollars`** (`DollarDecimal | None`). `value`
+  (integer cents) is deprecated and kept.
+- Klear **`ObligationEntry.obligation_type`** (`str | None`) and
+  **`CorporateActionPaymentDetail.withholding_fp`** /
+  **`withholding_rate_bps`** / **`withholding_reason`** (all optional so
+  older payloads still parse).
+- WebSocket **`cover_market_lifecycle`** channel and
+  **`subscribe_cover_market_lifecycle()`**. Payload
+  `CoverMarketLifecycleMessage` (same msg shape as `market_lifecycle_v2`).
+  `market_lifecycle_v2` also carries **`milestone_updated`**
+  (`MilestoneUpdatedMessage`: `milestone_id`, `last_updated_ts_us`,
+  free-form `milestone` dict). AsyncAPI 16 → 17 channels. (Closes #594).
+
+### Docs
+
+- FCM account-level IM cap; DLP programs; `Settlement.value_dollars`;
+  Klear withholding / `obligation_type`; cover market lifecycle and
+  milestone-updated WS messages.
+
 ## 22.18.0 — 2026-12-01
 
 Reconciles nightly spec drift (#592). Additive only. No breaking changes.

@@ -265,6 +265,10 @@ channels:
       and trading is open exchange-wide only while both are true. A message can repeat the current
       value. Per-market halts and trading-hours closes are sent on `market_lifecycle_v2`, not on this
       channel; a market is open only while both channels show it open.
+
+      There is no snapshot: after subscribing, read `GET /trade-api/v2/margin/exchange/status` for
+      the current values, and do both again after every reconnect. A message received after
+      subscribing supersedes that response for the flag it carries.
     messages:
       exchangeStatus:
         $ref: '#/components/messages/exchangeStatus'

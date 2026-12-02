@@ -1,7 +1,7 @@
 # WebSocket
 
 The SDK ships an async-only WebSocket client, `KalshiWebSocket`, that covers
-the Kalshi market-data WebSocket surface (13 typed channels plus the generic
+the Kalshi market-data WebSocket surface (14 typed channels plus the generic
 escape hatch). It handles RSA-PSS auth on the upgrade handshake,
 per-subscription sequence-gap detection, automatic reconnection with
 re-subscription, and a configurable backpressure strategy on each per-channel
@@ -30,15 +30,16 @@ SDK's perspective on it.
   on every delta.
 - `on_state_change=` and `on_error=` hooks on the constructor for observability.
 
-## The 13 channels
+## The 14 channels
 
 | SDK method | Wire channel | Message `type` field | Message class | Auth |
 |---|---|---|---|---|
 | `subscribe_ticker` | `ticker` | `ticker` | `TickerMessage` | public |
 | `subscribe_trade` | `trade` | `trade` | `TradeMessage` | public |
 | `subscribe_orderbook_delta` | `orderbook_delta` | `orderbook_snapshot` → `orderbook_delta` | `OrderbookSnapshotMessage` / `OrderbookDeltaMessage` | public |
-| `subscribe_market_lifecycle` | `market_lifecycle_v2` | `market_lifecycle_v2` / `event_fee_update` | `MarketLifecycleMessage` / `EventFeeUpdateMessage` | public |
+| `subscribe_market_lifecycle` | `market_lifecycle_v2` | `market_lifecycle_v2` / `event_fee_update` / `milestone_updated` | `MarketLifecycleMessage` / `EventFeeUpdateMessage` / `MilestoneUpdatedMessage` | public |
 | `subscribe_multivariate_lifecycle` | `multivariate_market_lifecycle` | `multivariate_market_lifecycle` | `MultivariateLifecycleMessage` | public |
+| `subscribe_cover_market_lifecycle` | `cover_market_lifecycle` | `cover_market_lifecycle` | `CoverMarketLifecycleMessage` | public |
 | `subscribe_fill` | `fill` | `fill` | `FillMessage` | private |
 | `subscribe_user_orders` | `user_orders` | `user_order` (singular) | `UserOrdersMessage` | private |
 | `subscribe_market_positions` | `market_positions` | `market_position` (singular) | `MarketPositionsMessage` | private |
@@ -56,14 +57,17 @@ The standalone `batch_communications` channel was removed from AsyncAPI
 `communications`. The SDK never shipped a typed
 `subscribe_batch_communications` helper. AsyncAPI later added
 `ebattle_scores` (SDK v22.11.0, 15 → 16 spec channels);
-`batch_communications` remains gone.
+`batch_communications` remains gone. AsyncAPI later added
+`cover_market_lifecycle` (SDK v22.19.0, 16 → 17 spec channels) for KXRFQ
+cover markets.
 
 !!! warning "Migration (v3.1.0): `event_fee_update` rides `market_lifecycle_v2`"
     Since the v3.20.0 spec sync (SDK v3.1.0) the `market_lifecycle_v2` channel
     also emits `event_fee_update` frames (event-level fee override set or
     cleared), so
     `subscribe_market_lifecycle()` now yields
-    `MarketLifecycleMessage | EventFeeUpdateMessage`. **Existing consumers must
+    `MarketLifecycleMessage | EventFeeUpdateMessage | MilestoneUpdatedMessage`.
+    **Existing consumers must
     discriminate on `.type` before touching payload fields** — an
     `EventFeeUpdatePayload` has no `market_ticker`, so naive access raises
     `AttributeError`:
@@ -72,6 +76,8 @@ The standalone `batch_communications` channel was removed from AsyncAPI
     async for msg in session.subscribe_market_lifecycle():
         if msg.type == "event_fee_update":
             print(msg.msg.event_ticker, msg.msg.fee_type_override)  # None when cleared
+        elif msg.type == "milestone_updated":
+            print(msg.msg.milestone_id, msg.msg.last_updated_ts_us)
         else:  # market_lifecycle_v2
             print(msg.msg.market_ticker, msg.msg.event_type)
     ```
@@ -81,7 +87,24 @@ The standalone `batch_communications` channel was removed from AsyncAPI
     [`EventFeeChange`](resources/events.md#event-fee-changes):
     `EventFeeUpdatePayload` carries `event_ticker`, `fee_type_override`, and
     `fee_multiplier_override` (the latter two `None` when the override is
-    cleared).
+    cleared). `milestone_updated` (SDK v22.19.0) is a third type on the same
+    channel: `MilestoneUpdatedPayload` carries `milestone_id`,
+    `last_updated_ts_us`, and a free-form `milestone` dict.
+
+## Cover market lifecycle
+
+`subscribe_cover_market_lifecycle()` streams lifecycle events for KXRFQ cover
+markets (weather and concert cover markets created on request).
+`market_lifecycle_v2` leaves those tickers out. `market_ticker` filters are
+not supported. The inner payload has the same shape as
+`MarketLifecycleMessage`.
+
+```python
+from kalshi.ws.models import CoverMarketLifecycleMessage
+
+async for msg in session.subscribe_cover_market_lifecycle():
+    print(msg.msg.market_ticker, msg.msg.event_type)
+```
 
 Two channels carry monotonic `seq` numbers and have built-in sequence-gap
 recovery: `orderbook_delta` (which delivers both snapshot and delta envelopes

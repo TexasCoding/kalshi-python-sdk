@@ -12,6 +12,7 @@ Public — no auth required.
 |---|---|
 | `list(...)` / `list_all(...)` | `GET /incentive_programs` |
 | `list_schedules()` | `GET /incentive_schedules` |
+| `dlp_programs()` | `GET /dlp_programs` |
 
 ## List active programs
 
@@ -72,6 +73,24 @@ for s in schedules:
 them) when the schedule covers the whole series. `ends` is `None` when the schedule has
 no end. `reward` is centi-cents, the same convention as
 `IncentiveProgram.period_reward`.
+
+## DLP programs
+
+Public listing of the Designated Liquidity Provider program: programs taking
+bids now, and programs whose DLPs are selected and whose incentive period
+has not ended. No rates, makers, or quoting requirements. Public, no
+pagination.
+
+```python
+resp = client.incentive_programs.dlp_programs()
+for p in resp.bidding_periods:
+    print(p.id, p.title, p.target_dlps, p.closes_ts)
+for p in resp.incentivized_series:
+    print(p.id, p.title, p.selected_dlps)
+```
+
+A missing or null `bidding_periods` / `incentivized_series` array parses as
+`[]`.
 
 ## Reference
 

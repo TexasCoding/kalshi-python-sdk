@@ -335,6 +335,66 @@ class TestSubscribeEbattleScores:
             assert msg.msg.match_ids == ["milestone-abc"]
 
 
+class TestSubscribeCoverMarketLifecycle:
+    async def test_subscribe_sends_channel(self, fake_ws, test_auth) -> None:  # type: ignore[no-untyped-def]
+        config = KalshiConfig(ws_base_url=fake_ws.url, timeout=5.0)
+        ws = KalshiWebSocket(auth=test_auth, config=config)
+        async with ws.connect() as session:
+            await session.subscribe_cover_market_lifecycle()
+            cmd = fake_ws.received_commands[0]
+            assert cmd["cmd"] == "subscribe"
+            assert cmd["params"]["channels"] == ["cover_market_lifecycle"]
+            assert "market_tickers" not in cmd["params"]
+
+    async def test_receives_cover_lifecycle(self, fake_ws, test_auth) -> None:  # type: ignore[no-untyped-def]
+        from kalshi.ws.models.cover import CoverMarketLifecycleMessage
+
+        config = KalshiConfig(ws_base_url=fake_ws.url, timeout=5.0)
+        ws = KalshiWebSocket(auth=test_auth, config=config)
+        async with ws.connect() as session:
+            stream = await session.subscribe_cover_market_lifecycle()
+            await fake_ws.send_to_all(
+                {
+                    "type": "cover_market_lifecycle",
+                    "sid": 1,
+                    "seq": 1,
+                    "msg": {
+                        "market_ticker": "KXRFQ-1",
+                        "event_type": "created",
+                    },
+                }
+            )
+            msg = await asyncio.wait_for(stream.__anext__(), timeout=2.0)
+            assert isinstance(msg, CoverMarketLifecycleMessage)
+            assert msg.msg.event_type == "created"
+            assert msg.msg.market_ticker == "KXRFQ-1"
+
+    async def test_market_lifecycle_receives_milestone_updated(
+        self, fake_ws, test_auth
+    ) -> None:  # type: ignore[no-untyped-def]
+        from kalshi.ws.models.milestone import MilestoneUpdatedMessage
+
+        config = KalshiConfig(ws_base_url=fake_ws.url, timeout=5.0)
+        ws = KalshiWebSocket(auth=test_auth, config=config)
+        async with ws.connect() as session:
+            stream = await session.subscribe_market_lifecycle()
+            await fake_ws.send_to_all(
+                {
+                    "type": "milestone_updated",
+                    "sid": 1,
+                    "seq": 2,
+                    "msg": {
+                        "milestone_id": "m1",
+                        "last_updated_ts_us": 1,
+                        "milestone": {"id": "m1"},
+                    },
+                }
+            )
+            msg = await asyncio.wait_for(stream.__anext__(), timeout=2.0)
+            assert isinstance(msg, MilestoneUpdatedMessage)
+            assert msg.msg.milestone_id == "m1"
+
+
 class TestSubscribeOrderbookDelta:
     async def test_sets_snapshot_flag(self, fake_ws, test_auth) -> None:  # type: ignore[no-untyped-def]
         config = KalshiConfig(ws_base_url=fake_ws.url, timeout=5.0)

@@ -527,6 +527,26 @@ class TestSettlementV3180Fields:
         s = Settlement.model_validate(settlement_dict(ticker="T"))
         assert s.value is None
 
+    def test_value_dollars_parses(self) -> None:
+        s = Settlement.model_validate(
+            settlement_dict(ticker="T", value=100, value_dollars="1.0000")
+        )
+        assert s.value == 100
+        assert isinstance(s.value, int)
+        assert s.value_dollars == Decimal("1.0000")
+
+    def test_value_dollars_omitted(self) -> None:
+        s = Settlement.model_validate(settlement_dict(ticker="T", value=50))
+        assert s.value == 50
+        assert s.value_dollars is None
+
+    def test_value_dollars_null(self) -> None:
+        s = Settlement.model_validate(
+            settlement_dict(ticker="T", value=None, value_dollars=None)
+        )
+        assert s.value is None
+        assert s.value_dollars is None
+
 
 class TestTradeV3180Fields:
     """v3.18.0 backfill (issue #160): 2 new optional fields on ``Trade``.

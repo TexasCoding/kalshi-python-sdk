@@ -97,6 +97,8 @@ from kalshi.models import (
     DecreaseOrderV2Request,
     DecreaseOrderV2Response,
     Deposit,
+    DlpBiddingProgram,
+    DlpIncentivizedProgram,
     EndpointTokenCost,
     Event,
     EventCandlesticks,
@@ -130,6 +132,7 @@ from kalshi.models import (
     GetCommunicationsIDResponse,
     GetConcertCancellationAvailabilityResponse,
     GetConcertsResponse,
+    GetDlpProgramsResponse,
     GetEventContractExitTriggersResponse,
     GetEventLiveDataResponse,
     GetFCMEventContractDailyCapResponse,
@@ -359,6 +362,8 @@ __all__ = [
     "DecreaseOrderV2Request",
     "DecreaseOrderV2Response",
     "Deposit",
+    "DlpBiddingProgram",
+    "DlpIncentivizedProgram",
     "EndpointTokenCost",
     "Event",
     "EventCandlesticks",
@@ -396,6 +401,7 @@ __all__ = [
     "GetCommunicationsIDResponse",
     "GetConcertCancellationAvailabilityResponse",
     "GetConcertsResponse",
+    "GetDlpProgramsResponse",
     "GetEventContractExitTriggersResponse",
     "GetEventLiveDataResponse",
     "GetFCMEventContractDailyCapResponse",
@@ -553,4 +559,4 @@ __all__ = [
     "Withdrawal",
 ]
 
-__version__ = "22.18.0"
+__version__ = "22.19.0"

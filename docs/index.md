@@ -3,15 +3,15 @@
 A professional, spec-first Python SDK for the [Kalshi](https://kalshi.com) prediction
 markets API.
 
-- **Full REST coverage** — 144 mapped of 145 operations across 19 resources
-  (OpenAPI v3.38.0), every kwarg drift-tested against the spec.
+- **Full REST coverage** — 145 mapped of 146 operations across 19 resources
+  (OpenAPI v3.39.0), every kwarg drift-tested against the spec.
 - **V2 event-market orders** — new `create_v2` / `amend_v2` / `decrease_v2` /
   `cancel_v2` / `cancel_all_v2` family on `/portfolio/events/orders/*`. Legacy `/portfolio/orders`
   keeps working; deprecation no earlier than May 6, 2026.
 - **Funding + cost introspection** — `portfolio.deposits()`,
   `portfolio.withdrawals()`, `portfolio.intra_exchange_transfers()`,
   `account.endpoint_costs()`.
-- **Full WebSocket coverage** — 13 typed channels with sequence-gap detection,
+- **Full WebSocket coverage** — 14 typed channels with sequence-gap detection,
   automatic reconnection (with resubscribe-window frame stashing for high-volume
   channels), backpressure strategies, and an in-memory orderbook builder.
   Async-only — access via `AsyncKalshiClient.ws`.

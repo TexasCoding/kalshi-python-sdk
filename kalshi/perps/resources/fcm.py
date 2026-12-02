@@ -19,7 +19,9 @@ from kalshi.perps.models.fcm import (
     CreateMarginFCMSubtraderResponse,
     FCMAssetClassLiteral,
     FCMPositionTransferSideLiteral,
+    GetFCMIMCapResponse,
     GetFCMSubtraderRiskControlsResponse,
+    UpdateFCMIMCapRequest,
     UpdateFCMNotionalRiskLimitRequest,
     UpdateFCMSubtraderRiskControlsRequest,
 )
@@ -33,6 +35,7 @@ from kalshi.types import to_decimal
 
 _RISK_CONTROLS_PATH = "/margin/fcm/subtraders/risk_controls"
 _NOTIONAL_RISK_LIMIT_PATH = "/margin/fcm/notional_risk_limit"
+_IM_CAP_PATH = "/margin/fcm/im_cap"
 _POSITION_TRANSFER_PATH = "/margin/fcm/positions/transfers"
 
 
@@ -105,6 +108,21 @@ def _build_update_notional_risk_limit_body(
         request = UpdateFCMNotionalRiskLimitRequest(
             notional_value_risk_limit=notional_value_risk_limit,
         )
+    return request.model_dump(exclude_none=True, by_alias=True, mode="json")
+
+
+def _build_update_im_cap_body(
+    request: UpdateFCMIMCapRequest | None,
+    *,
+    im_cap: Decimal | None,
+) -> dict[str, object]:
+    _check_request_exclusive(request, im_cap=im_cap)
+    if request is None:
+        if im_cap is None:
+            raise TypeError(
+                "update_im_cap() requires `im_cap` (or pass `request=...`)"
+            )
+        request = UpdateFCMIMCapRequest(im_cap=im_cap)
     return request.model_dump(exclude_none=True, by_alias=True, mode="json")
 
 
@@ -318,6 +336,54 @@ class FcmResource(SyncResource):
         self._require_auth()
         self._delete(_NOTIONAL_RISK_LIMIT_PATH, extra_headers=extra_headers)
 
+    def get_im_cap(
+        self, *, extra_headers: dict[str, str] | None = None
+    ) -> GetFCMIMCapResponse:
+        """``GET /margin/fcm/im_cap`` — account-level initial margin cap.
+
+        ``im_cap`` and ``current_im`` are omitted when unset or unavailable.
+        """
+        self._require_auth()
+        data = self._get(_IM_CAP_PATH, extra_headers=extra_headers)
+        return GetFCMIMCapResponse.model_validate(data)
+
+    @overload
+    def update_im_cap(
+        self,
+        *,
+        request: UpdateFCMIMCapRequest,
+        extra_headers: dict[str, str] | None = None,
+    ) -> None: ...
+    @overload
+    def update_im_cap(
+        self,
+        *,
+        im_cap: Decimal,
+        extra_headers: dict[str, str] | None = None,
+    ) -> None: ...
+    def update_im_cap(
+        self,
+        *,
+        request: UpdateFCMIMCapRequest | None = None,
+        im_cap: Decimal | None = None,
+        extra_headers: dict[str, str] | None = None,
+    ) -> None:
+        """``PUT /margin/fcm/im_cap`` — set the member's account-level IM cap.
+
+        Not retried. Returns no body (``EmptyResponse``).
+        """
+        self._require_auth()
+        body = _build_update_im_cap_body(request, im_cap=im_cap)
+        self._put(_IM_CAP_PATH, json=body, extra_headers=extra_headers)
+
+    def delete_im_cap(self, *, extra_headers: dict[str, str] | None = None) -> None:
+        """``DELETE /margin/fcm/im_cap`` — clear the account-level IM cap.
+
+        Not retried. Orders are then checked as if the account had no cap.
+        """
+        self._require_auth()
+        self._delete(_IM_CAP_PATH, extra_headers=extra_headers)
+
     @overload
     def transfer_position(
         self,
@@ -520,6 +586,47 @@ class AsyncFcmResource(AsyncResource):
         """Async :meth:`FcmResource.delete_notional_risk_limit`."""
         self._require_auth()
         await self._delete(_NOTIONAL_RISK_LIMIT_PATH, extra_headers=extra_headers)
+
+    async def get_im_cap(
+        self, *, extra_headers: dict[str, str] | None = None
+    ) -> GetFCMIMCapResponse:
+        """Async :meth:`FcmResource.get_im_cap`."""
+        self._require_auth()
+        data = await self._get(_IM_CAP_PATH, extra_headers=extra_headers)
+        return GetFCMIMCapResponse.model_validate(data)
+
+    @overload
+    async def update_im_cap(
+        self,
+        *,
+        request: UpdateFCMIMCapRequest,
+        extra_headers: dict[str, str] | None = None,
+    ) -> None: ...
+    @overload
+    async def update_im_cap(
+        self,
+        *,
+        im_cap: Decimal,
+        extra_headers: dict[str, str] | None = None,
+    ) -> None: ...
+    async def update_im_cap(
+        self,
+        *,
+        request: UpdateFCMIMCapRequest | None = None,
+        im_cap: Decimal | None = None,
+        extra_headers: dict[str, str] | None = None,
+    ) -> None:
+        """Async :meth:`FcmResource.update_im_cap`."""
+        self._require_auth()
+        body = _build_update_im_cap_body(request, im_cap=im_cap)
+        await self._put(_IM_CAP_PATH, json=body, extra_headers=extra_headers)
+
+    async def delete_im_cap(
+        self, *, extra_headers: dict[str, str] | None = None
+    ) -> None:
+        """Async :meth:`FcmResource.delete_im_cap`."""
+        self._require_auth()
+        await self._delete(_IM_CAP_PATH, extra_headers=extra_headers)
 
     @overload
     async def transfer_position(
