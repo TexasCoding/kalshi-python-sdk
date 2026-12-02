@@ -472,6 +472,121 @@ paths:
         '500':
           $ref: '#/components/responses/InternalServerError'
 
+  /margin/fcm/im_cap:
+    get:
+      operationId: GetFCMIMCap
+      summary: Get FCM IM Cap
+      description: |
+        Returns the calling FCM member's account-level initial margin cap on the margined exchange
+        and `current_im`, the total the cap is checked against. `current_im` is reported with or
+        without a cap, and it can be above `im_cap`, since it can rise with no new order. An FCM
+        that has no account on the margined exchange gets 404.
+      x-mint:
+        content: |
+          <Note>
+          **Rate limit:** 200 tokens per request. See `GET /trade-api/v2/account/endpoint_costs` for current non-default endpoint costs.
+          </Note>
+      tags:
+        - fcm
+      security:
+        - kalshiAccessKey: []
+          kalshiAccessSignature: []
+          kalshiAccessTimestamp: []
+      responses:
+        '200':
+          description: Initial margin cap retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetFCMIMCapResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    put:
+      operationId: UpdateFCMIMCap
+      summary: Update FCM IM Cap
+      description: |
+        Sets the calling FCM member's account-level initial margin cap on the margined exchange. An
+        order that adds risk is rejected with `FCM_ACCOUNT_IM_CAP_EXCEEDED` when it would take the
+        account's `current_im` (see `GET /margin/fcm/im_cap`) above the cap. Orders that only reduce
+        risk are still accepted, liquidations are never blocked, and setting or lowering the cap
+        cancels no order. A cap of zero refuses all new risk. A 500 or a timeout does not say
+        whether the cap was set, and Kalshi does not resend the request: read the cap back, and send
+        it again only if you still want to replace the value it returns.
+      tags:
+        - fcm
+      security:
+        - kalshiAccessKey: []
+          kalshiAccessSignature: []
+          kalshiAccessTimestamp: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateFCMIMCapRequest'
+      responses:
+        '200':
+          description: Initial margin cap updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmptyResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '409':
+          $ref: '#/components/responses/ConflictError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    delete:
+      operationId: DeleteFCMIMCap
+      summary: Delete FCM IM Cap
+      description: |
+        Clears the calling FCM member's account-level initial margin cap on the margined exchange.
+        Orders are then checked as if the account had no cap, and no order is cancelled. A 500 or a
+        timeout does not say whether the cap was cleared: read the cap back before sending the
+        request again, since a second delete also clears a cap set in between.
+      tags:
+        - fcm
+      security:
+        - kalshiAccessKey: []
+          kalshiAccessSignature: []
+          kalshiAccessTimestamp: []
+      responses:
+        '200':
+          description: Initial margin cap deleted successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmptyResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '409':
+          $ref: '#/components/responses/ConflictError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
   /account/limits/perps:
     get:
       operationId: GetPerpsAccountApiLimits
@@ -3958,6 +4073,37 @@ components:
             smaller of the Kalshi-set limit and the member-set limit, or whichever one is set. Absent when neither is
             set.
           example: "5000.0000"
+
+    UpdateFCMIMCapRequest:
+      type: object
+      required:
+        - im_cap
+      properties:
+        im_cap:
+          allOf:
+            - $ref: '#/components/schemas/FixedPointDollars'
+          description: A non-negative fixed-point US dollar amount with up to 4 decimal places, at most 92233720368.5477. Zero is allowed and freezes new risk.
+          pattern: '^[0-9]+(\.[0-9]{1,4})?$'
+          maxLength: 20
+          example: "10000000.0000"
+
+    GetFCMIMCapResponse:
+      type: object
+      properties:
+        im_cap:
+          allOf:
+            - $ref: '#/components/schemas/FixedPointDollars'
+          description: The account-level initial margin cap, as a fixed-point US dollar string with 4 decimal places. Absent when no cap is set.
+          example: "10000000.0000"
+        current_im:
+          allOf:
+            - $ref: '#/components/schemas/FixedPointDollars'
+          description: >-
+            The total the cap is checked against, as a fixed-point US dollar string with 4 decimal places: the sum of
+            each customer account's initial margin, with open orders counted in full and no netting between customer
+            accounts, rounded up. Absent while the total is unavailable; while a cap is set, orders that add risk are
+            then rejected.
+          example: "1312.4500"
 
     MarginSubaccountBalance:
       type: object
