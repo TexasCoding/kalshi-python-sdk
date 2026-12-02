@@ -118,6 +118,31 @@ class UpdateFCMNotionalRiskLimitRequest(BaseModel):
     model_config = {"extra": "forbid"}
 
 
+class UpdateFCMIMCapRequest(BaseModel):
+    """Body for PUT /margin/fcm/im_cap.
+
+    ``im_cap`` is a non-negative fixed-point dollar amount (max 4 decimals).
+    Zero is allowed and freezes new risk.
+    """
+
+    im_cap: OrderPrice
+
+    model_config = {"extra": "forbid"}
+
+
+class GetFCMIMCapResponse(BaseModel):
+    """Response from GET /margin/fcm/im_cap.
+
+    Wire names are ``im_cap`` and ``current_im`` (no ``_dollars`` suffix).
+    Both are absent when unset or unavailable.
+    """
+
+    im_cap: DollarDecimal | None = None
+    current_im: DollarDecimal | None = None
+
+    model_config = {"extra": "allow"}
+
+
 FCMPositionTransferSideLiteral = Literal["long", "short"]
 """Side of a position being moved. Spec inline enum on
 ``CreateMarginFCMPositionTransferRequest.side``.

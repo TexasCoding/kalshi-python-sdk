@@ -66,7 +66,7 @@ async with AsyncPerpsClient.from_env(demo=True) as perps:
 | `margin` | `balance()`, `risk()`, `notional_risk_limit()`, `fee_tiers()`, `fee_tier_rates()`, `api_limits()`, `corporate_actions()`, `corporate_action_payment_history()` |
 | `funding` | `rate_estimate()`, `historical_rates()`, `premium_index()`, `history()` |
 | `transfers` | `transfer_instance()` (Predictions ↔ Perps; not available to FCM members or self-clearing members), `create_subaccount()`, `transfer_subaccount()` |
-| `fcm` | `create_subtrader(subtrader_suffix=..., require_category_cap=...)`; `risk_controls` / `update_risk_controls` / `delete_risk_controls`; `update_notional_risk_limit` / `delete_notional_risk_limit`; `transfer_position(...)` |
+| `fcm` | `create_subtrader(subtrader_suffix=..., require_category_cap=...)`; `risk_controls` / `update_risk_controls` / `delete_risk_controls`; `update_notional_risk_limit` / `delete_notional_risk_limit`; `get_im_cap` / `update_im_cap` / `delete_im_cap`; `transfer_position(...)` |
 
 `markets.bulk_orderbooks(*, tickers)` fetches up to 100 margin orderbooks
 in one call (`GET /margin/markets/orderbooks`). `tickers` is required
@@ -153,6 +153,12 @@ perps.fcm.risk_controls(subtrader_id="user_desk1", asset_class="Crypto")
 # The exchange enforces the smaller of this value and the Kalshi-set limit.
 perps.fcm.update_notional_risk_limit(notional_value_risk_limit=Decimal("5000.0000"))
 perps.fcm.delete_notional_risk_limit()
+
+# Account-level initial margin cap (PUT/DELETE are never retried).
+# `im_cap` / `current_im` are omitted when unset or unavailable.
+cap = perps.fcm.get_im_cap()
+perps.fcm.update_im_cap(im_cap=Decimal("10000000.0000"))
+perps.fcm.delete_im_cap()
 ```
 
 `risk_controls()` also returns `notional_limits` (admin-set notional caps for
@@ -480,8 +486,11 @@ cash and split corporate-action payments already included in settlement PnL
 for splits. Centicents fields on that model stay plain integers.
 `payment_amount_fp` is the optional dollar-string counterpart of
 `payment_amount_centicents` (separate attribute, not an alias).
-`position_quantity_fp` and `post_position_quantity_fp` are fixed-point
-contract counts. `corporate_action_payments` / `corporate_action_payments_all`
+`withholding_fp`, `withholding_rate_bps`, and `withholding_reason` are
+optional (omitted on older payloads). `position_quantity_fp` and
+`post_position_quantity_fp` are fixed-point contract counts.
+`ObligationEntry.obligation_type` is optional (`None` when the server
+omits it). `corporate_action_payments` / `corporate_action_payments_all`
 page the full set when `corporate_action_payments_truncated` is true (limit
 max 1000):
 

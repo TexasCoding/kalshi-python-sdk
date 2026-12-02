@@ -90,3 +90,41 @@ class GetIncentiveSchedulesResponse(BaseModel):
     schedules: NullableList[IncentiveSchedule] = []
 
     model_config = {"extra": "allow"}
+
+
+class DlpBiddingProgram(BaseModel):
+    """A DLP program whose round is taking bids now."""
+
+    id: str
+    category: str
+    title: str
+    series_tickers: list[str]
+    period_start: AwareDatetime
+    period_end: AwareDatetime
+    target_dlps: int
+    closes_ts: AwareDatetime
+
+    model_config = {"extra": "allow"}
+
+
+class DlpIncentivizedProgram(BaseModel):
+    """A DLP program whose DLPs are selected and whose incentive period has not ended."""
+
+    id: str
+    category: str
+    title: str
+    series_tickers: list[str]
+    period_start: AwareDatetime
+    period_end: AwareDatetime
+    selected_dlps: int
+
+    model_config = {"extra": "allow"}
+
+
+class GetDlpProgramsResponse(BaseModel):
+    """Response for GET /dlp_programs."""
+
+    bidding_periods: NullableList[DlpBiddingProgram] = []
+    incentivized_series: NullableList[DlpIncentivizedProgram] = []
+
+    model_config = {"extra": "allow"}

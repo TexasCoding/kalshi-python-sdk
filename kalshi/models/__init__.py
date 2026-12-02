@@ -97,6 +97,9 @@ from kalshi.models.fcm import (
 )
 from kalshi.models.historical import HistoricalCutoff, MveHistoricalFilterLiteral, Trade
 from kalshi.models.incentive_programs import (
+    DlpBiddingProgram,
+    DlpIncentivizedProgram,
+    GetDlpProgramsResponse,
     GetIncentiveProgramsResponse,
     GetIncentiveSchedulesResponse,
     IncentiveProgram,
@@ -336,6 +339,8 @@ __all__ = [
     "DecreaseOrderV2Request",
     "DecreaseOrderV2Response",
     "Deposit",
+    "DlpBiddingProgram",
+    "DlpIncentivizedProgram",
     "EndpointTokenCost",
     "Event",
     "EventCandlesticks",
@@ -369,6 +374,7 @@ __all__ = [
     "GetCommunicationsIDResponse",
     "GetConcertCancellationAvailabilityResponse",
     "GetConcertsResponse",
+    "GetDlpProgramsResponse",
     "GetEventContractExitTriggersResponse",
     "GetEventLiveDataResponse",
     "GetFCMEventContractDailyCapResponse",

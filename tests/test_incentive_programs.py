@@ -13,7 +13,12 @@ from kalshi._base_client import AsyncTransport, SyncTransport
 from kalshi.auth import KalshiAuth
 from kalshi.config import KalshiConfig
 from kalshi.errors import KalshiServerError
-from kalshi.models.incentive_programs import IncentiveProgram, IncentiveSchedule
+from kalshi.models.incentive_programs import (
+    DlpBiddingProgram,
+    GetDlpProgramsResponse,
+    IncentiveProgram,
+    IncentiveSchedule,
+)
 from kalshi.resources.incentive_programs import (
     AsyncIncentiveProgramsResource,
     IncentiveProgramsResource,
@@ -547,3 +552,153 @@ class TestListSchedules:
         )
         with pytest.raises(KalshiServerError):
             await async_resource.list_schedules()
+
+
+_SAMPLE_BIDDING = {
+    "id": "dlp-bid-1",
+    "category": "Climate and Weather",
+    "title": "NYC high temperature DLP",
+    "series_tickers": ["KXHIGHNY"],
+    "period_start": "2026-06-01T00:00:00Z",
+    "period_end": "2026-09-01T00:00:00Z",
+    "target_dlps": 3,
+    "closes_ts": "2026-05-15T00:00:00Z",
+}
+
+_SAMPLE_INCENTIVIZED = {
+    "id": "dlp-inc-1",
+    "category": "Climate and Weather",
+    "title": "NYC high temperature DLP",
+    "series_tickers": ["KXHIGHNY"],
+    "period_start": "2026-01-01T00:00:00Z",
+    "period_end": "2026-04-01T00:00:00Z",
+    "selected_dlps": 2,
+}
+
+
+class TestDlpPrograms:
+    @respx.mock
+    def test_happy_path(self, resource: IncentiveProgramsResource) -> None:
+        route = respx.get(f"{_BASE}/dlp_programs").mock(
+            return_value=httpx.Response(
+                200,
+                json={
+                    "bidding_periods": [_SAMPLE_BIDDING],
+                    "incentivized_series": [_SAMPLE_INCENTIVIZED],
+                },
+            )
+        )
+        resp = resource.dlp_programs()
+        assert route.calls[0].request.method == "GET"
+        assert str(route.calls[0].request.url) == f"{_BASE}/dlp_programs"
+        assert len(resp.bidding_periods) == 1
+        first = resp.bidding_periods[0]
+        assert first.id == "dlp-bid-1"
+        assert first.category == "Climate and Weather"
+        assert first.series_tickers == ["KXHIGHNY"]
+        assert first.target_dlps == 3
+        assert isinstance(first.period_start, datetime)
+        assert first.period_start.tzinfo is not None
+        assert isinstance(first.closes_ts, datetime)
+        assert len(resp.incentivized_series) == 1
+        inc = resp.incentivized_series[0]
+        assert inc.selected_dlps == 2
+        assert inc.id == "dlp-inc-1"
+
+    @respx.mock
+    def test_empty_lists(self, resource: IncentiveProgramsResource) -> None:
+        respx.get(f"{_BASE}/dlp_programs").mock(
+            return_value=httpx.Response(
+                200, json={"bidding_periods": [], "incentivized_series": []}
+            )
+        )
+        resp = resource.dlp_programs()
+        assert resp.bidding_periods == []
+        assert resp.incentivized_series == []
+
+    @respx.mock
+    def test_null_lists_coerced_to_empty(
+        self, resource: IncentiveProgramsResource
+    ) -> None:
+        respx.get(f"{_BASE}/dlp_programs").mock(
+            return_value=httpx.Response(
+                200, json={"bidding_periods": None, "incentivized_series": None}
+            )
+        )
+        resp = resource.dlp_programs()
+        assert resp.bidding_periods == []
+        assert resp.incentivized_series == []
+
+    @respx.mock
+    def test_missing_lists_coerced_to_empty(
+        self, resource: IncentiveProgramsResource
+    ) -> None:
+        respx.get(f"{_BASE}/dlp_programs").mock(
+            return_value=httpx.Response(200, json={})
+        )
+        resp = resource.dlp_programs()
+        assert resp.bidding_periods == []
+        assert resp.incentivized_series == []
+
+    def test_omitted_lists_parse_on_model(self) -> None:
+        resp = GetDlpProgramsResponse.model_validate({})
+        assert resp.bidding_periods == []
+        assert resp.incentivized_series == []
+
+    def test_bidding_program_parses(self) -> None:
+        prog = DlpBiddingProgram.model_validate(_SAMPLE_BIDDING)
+        assert prog.target_dlps == 3
+        assert isinstance(prog.closes_ts, datetime)
+
+    @respx.mock
+    def test_server_error(self, resource: IncentiveProgramsResource) -> None:
+        respx.get(f"{_BASE}/dlp_programs").mock(
+            return_value=httpx.Response(500, json={"error": {"code": "internal"}})
+        )
+        with pytest.raises(KalshiServerError):
+            resource.dlp_programs()
+
+    @respx.mock
+    @pytest.mark.asyncio
+    async def test_async_happy_path(
+        self, async_resource: AsyncIncentiveProgramsResource
+    ) -> None:
+        route = respx.get(f"{_BASE}/dlp_programs").mock(
+            return_value=httpx.Response(
+                200,
+                json={
+                    "bidding_periods": [_SAMPLE_BIDDING],
+                    "incentivized_series": [],
+                },
+            )
+        )
+        resp = await async_resource.dlp_programs()
+        assert route.calls[0].request.method == "GET"
+        assert len(resp.bidding_periods) == 1
+        assert resp.incentivized_series == []
+        assert resp.bidding_periods[0].title == "NYC high temperature DLP"
+
+    @respx.mock
+    @pytest.mark.asyncio
+    async def test_async_null_and_empty(
+        self, async_resource: AsyncIncentiveProgramsResource
+    ) -> None:
+        respx.get(f"{_BASE}/dlp_programs").mock(
+            return_value=httpx.Response(
+                200, json={"bidding_periods": None, "incentivized_series": None}
+            )
+        )
+        resp = await async_resource.dlp_programs()
+        assert resp.bidding_periods == []
+        assert resp.incentivized_series == []
+
+    @respx.mock
+    @pytest.mark.asyncio
+    async def test_async_server_error(
+        self, async_resource: AsyncIncentiveProgramsResource
+    ) -> None:
+        respx.get(f"{_BASE}/dlp_programs").mock(
+            return_value=httpx.Response(500, json={"error": {"code": "internal"}})
+        )
+        with pytest.raises(KalshiServerError):
+            await async_resource.dlp_programs()

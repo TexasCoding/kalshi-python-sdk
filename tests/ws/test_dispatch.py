@@ -11,12 +11,14 @@ import pytest
 from kalshi.ws.backpressure import MessageQueue
 from kalshi.ws.channels import Subscription
 from kalshi.ws.dispatch import CONTROL_TYPES, MESSAGE_MODELS, MessageDispatcher
+from kalshi.ws.models.cover import CoverMarketLifecycleMessage
 from kalshi.ws.models.ebattle import (
     EbattleScoresMatchlistMessage,
     EbattleScoresMessage,
 )
 from kalshi.ws.models.event_fee import EventFeeUpdateMessage
 from kalshi.ws.models.market_positions import MarketPositionsMessage
+from kalshi.ws.models.milestone import MilestoneUpdatedMessage
 from kalshi.ws.models.user_orders import UserOrdersMessage
 from kalshi.ws.sequence import SequenceTracker
 from tests._model_fixtures import (
@@ -147,6 +149,60 @@ class TestMessageDispatcher:
         assert msg.type == "event_fee_update"
         assert msg.msg.event_ticker == "KXBTCD-26MAY2018"
         assert msg.msg.fee_type_override == "quadratic"
+
+    async def test_dispatch_milestone_updated(self) -> None:
+        """#594: milestone_updated rides the market_lifecycle_v2 channel."""
+        mgr = FakeSubManager()
+        sub = mgr.add(5, "market_lifecycle_v2")
+        dispatcher = MessageDispatcher(sub_mgr=mgr)  # type: ignore[arg-type]
+        raw = json.dumps(
+            {
+                "type": "milestone_updated",
+                "sid": 5,
+                "seq": 11,
+                "msg": {
+                    "milestone_id": "39e357c5-c153-5faf-89a2-59d1bb1edd72",
+                    "last_updated_ts_us": 1796140552100001,
+                    "milestone": {
+                        "id": "39e357c5-c153-5faf-89a2-59d1bb1edd72",
+                        "category": "Sports",
+                    },
+                },
+            }
+        )
+        await dispatcher.dispatch(json.loads(raw))
+        msg = await sub.queue.get()
+        assert isinstance(msg, MilestoneUpdatedMessage)
+        assert msg.type == "milestone_updated"
+        assert msg.msg.milestone_id == "39e357c5-c153-5faf-89a2-59d1bb1edd72"
+        assert msg.msg.last_updated_ts_us == 1796140552100001
+        assert msg.msg.milestone["category"] == "Sports"
+
+    async def test_dispatch_cover_market_lifecycle(self) -> None:
+        """#594: cover_market_lifecycle is its own channel."""
+        mgr = FakeSubManager()
+        sub = mgr.add(16, "cover_market_lifecycle")
+        dispatcher = MessageDispatcher(sub_mgr=mgr)  # type: ignore[arg-type]
+        raw = json.dumps(
+            {
+                "type": "cover_market_lifecycle",
+                "sid": 16,
+                "seq": 4,
+                "msg": {
+                    "market_ticker": "KXRFQRAINHOURS-35242N101831W-26DEC0106Z-12H-G0",
+                    "determination_ts": 1796155200,
+                    "result": "no",
+                    "settlement_value": "0.0000",
+                    "event_type": "determined",
+                },
+            }
+        )
+        await dispatcher.dispatch(json.loads(raw))
+        msg = await sub.queue.get()
+        assert isinstance(msg, CoverMarketLifecycleMessage)
+        assert msg.type == "cover_market_lifecycle"
+        assert msg.msg.event_type == "determined"
+        assert msg.msg.result == "no"
 
     async def test_dispatch_event_fee_update_cleared(self) -> None:
         """Override cleared: both override fields arrive present-but-null."""
@@ -393,7 +449,9 @@ class TestMessageDispatcher:
             "order_group_updates",
             "market_lifecycle_v2",
             "event_fee_update",
+            "milestone_updated",
             "multivariate_market_lifecycle",
+            "cover_market_lifecycle",
             "communications",
             "cfbenchmarks_value",
             "cfbenchmarks_value_indexlist",

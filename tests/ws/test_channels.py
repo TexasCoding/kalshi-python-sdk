@@ -100,6 +100,23 @@ class TestSubscription:
         result = sub.to_subscribe_params()
         assert result == {"channels": ["communications"], "shard_factor": 2, "shard_key": 1}
 
+    def test_to_subscribe_params_cover_market_lifecycle_no_filters(self) -> None:
+        queue: MessageQueue[object] = MessageQueue(maxsize=10)
+        sub = Subscription(
+            client_id=1, channel="cover_market_lifecycle", params={}, queue=queue,
+        )
+        result = sub.to_subscribe_params()
+        assert result == {"channels": ["cover_market_lifecycle"]}
+
+        rejected = Subscription(
+            client_id=1,
+            channel="cover_market_lifecycle",
+            params={"market_tickers": ["KXRFQ-1"]},
+            queue=queue,
+        )
+        with pytest.raises(KalshiSubscriptionError, match="Unknown param key"):
+            rejected.to_subscribe_params()
+
     def test_to_subscribe_params_unmodeled_channel_falls_back(self) -> None:
         """Generic subscribe escape hatch: unmodeled channels accept any forward key."""
         queue: MessageQueue[object] = MessageQueue(maxsize=10)

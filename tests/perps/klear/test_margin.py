@@ -1947,6 +1947,9 @@ class TestAdditiveFpFields:
         assert old.payment_amount_centicents == 400
         assert isinstance(old.payment_amount_centicents, int)
         assert old.payment_amount_fp is None
+        assert old.withholding_fp is None
+        assert old.withholding_rate_bps is None
+        assert old.withholding_reason is None
 
         both = CorporateActionPaymentDetail.model_validate(
             _corporate_action_payment(payment_amount_fp="0.040000")
@@ -1957,6 +1960,18 @@ class TestAdditiveFpFields:
         assert dumped["payment_amount_centicents"] == 400
         assert dumped["payment_amount_fp"] == "0.040000"
 
+    def test_corporate_action_payment_withholding_fields(self) -> None:
+        parsed = CorporateActionPaymentDetail.model_validate(
+            _corporate_action_payment(
+                withholding_fp="0.004000",
+                withholding_rate_bps=100,
+                withholding_reason="US withholding",
+            )
+        )
+        assert parsed.withholding_fp == Decimal("0.004")
+        assert parsed.withholding_rate_bps == 100
+        assert parsed.withholding_reason == "US withholding"
+
     def test_obligation_entry_centicents_only_and_both(self) -> None:
         old = ObligationEntry.model_validate(_obligation())
         assert old.amount_centicents == -12345
@@ -1964,6 +1979,7 @@ class TestAdditiveFpFields:
         assert old.amount_fp is None
         assert old.pnl_centicents == -200
         assert old.pnl_fp is None
+        assert old.obligation_type is None
 
         both = ObligationEntry.model_validate(
             _obligation(amount=12345) | {"amount_fp": "1.234500", "pnl_fp": "-0.020000"}
@@ -1977,6 +1993,12 @@ class TestAdditiveFpFields:
         assert dumped["amount_fp"] == "1.234500"
         assert dumped["pnl_centicents"] == -200
         assert dumped["pnl_fp"] == "-0.020000"
+
+    def test_obligation_entry_obligation_type(self) -> None:
+        parsed = ObligationEntry.model_validate(
+            _obligation() | {"obligation_type": "settlement"}
+        )
+        assert parsed.obligation_type == "settlement"
 
     def test_market_settlement_estimate_centicents_only_and_both(self) -> None:
         centicents = {
