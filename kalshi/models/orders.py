@@ -273,11 +273,16 @@ class DecreaseOrderV2Response(BaseModel):
 
 
 class AmendOrderV2Request(BaseModel):
-    """Body for POST /portfolio/events/orders/{order_id}/amend."""
+    """Body for POST /portfolio/events/orders/{order_id}/amend.
+
+    Omit ``price`` to keep the resting price. For an expiry-only amend, omit
+    ``price`` and send the current total count.
+    """
 
     ticker: str
     side: BookSideLiteral
-    price: OrderPrice
+    # Omit to keep the resting price. An explicit "0.0000" is rejected.
+    price: OrderPrice | None = None
     count: FixedPointCount
     client_order_id: str | None = None
     updated_client_order_id: str | None = None

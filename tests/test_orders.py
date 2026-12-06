@@ -662,6 +662,41 @@ class TestAmendOrderV2:
         # exchange_index is body-only, must not leak into query
         assert "exchange_index" not in request.url.params
 
+    def test_omitting_price_drops_key(self) -> None:
+        req = AmendOrderV2Request(
+            ticker="MKT-A",
+            side="bid",
+            count=Decimal("10"),
+        )
+        body = req.model_dump(exclude_none=True, by_alias=True, mode="json")
+        assert "price" not in body
+        assert body["ticker"] == "MKT-A"
+        assert body["count"] == "10"
+
+    @respx.mock
+    def test_omitting_price_sends_body_without_price(
+        self, orders: OrdersResource
+    ) -> None:
+        route = respx.post(
+            "https://test.kalshi.com/trade-api/v2/portfolio/events/orders/ord-1/amend",
+        ).mock(
+            return_value=httpx.Response(
+                200,
+                json={"order_id": "ord-1", "ts_ms": 0},
+            )
+        )
+        orders.amend_v2(
+            "ord-1",
+            request=AmendOrderV2Request(
+                ticker="MKT-A",
+                side="bid",
+                count=Decimal("10"),
+            ),
+        )
+        body = json.loads(route.calls[0].request.content)
+        assert "price" not in body
+        assert body["count"] == "10"
+
 
 class TestDecreaseOrderV2:
     @respx.mock

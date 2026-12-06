@@ -183,6 +183,14 @@ class TestList:
         assert m.taker_long_volume_24h is None
         assert m.taker_short_volume_24h is None
 
+    def test_underlying_ticker_omitted(self) -> None:
+        m = MarginMarket.model_validate(_market_dict())
+        assert m.underlying_ticker is None
+
+    def test_underlying_ticker_parses(self) -> None:
+        m = MarginMarket.model_validate(_market_dict(underlying_ticker="AAPL"))
+        assert m.underlying_ticker == "AAPL"
+
     def test_expiration_ts_and_taker_volumes_parse(self) -> None:
         m = MarginMarket.model_validate(
             _market_dict(

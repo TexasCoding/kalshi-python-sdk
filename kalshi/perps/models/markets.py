@@ -81,6 +81,11 @@ class MarginMarket(BaseModel):
     ticker: str
     title: str
     status: MarginMarketStatusLiteral
+    # Spec marks it required; the SDK keeps it optional so older payloads
+    # still validate (added 2026-12-06, older payloads omit it). Ticker of
+    # the market's underlying (e.g. ``AAPL``, ``BRTI``). Empty when the
+    # market has no underlying.
+    underlying_ticker: str | None = None
     # Stable market UUID; remains unchanged if the ticker is renamed.
     market_id: str | None = None
     # Omitted for markets without an expiration.

@@ -137,13 +137,16 @@ class AmendMarginOrderRequest(BaseModel):
     Amending increases-in-size or price changes forfeit queue position
     (server-side). ``price``/``count`` wire names match the field names.
     ``subaccount`` is a query param on the resource method, not a body field.
+    Omit ``price`` to keep the resting price. For an expiry-only amend, omit
+    ``price`` and send the current total count.
     """
 
     model_config = ConfigDict(extra="forbid")
 
     ticker: str
     side: BookSideLiteral
-    price: OrderPrice
+    # Omit to keep the resting price. An explicit "0.0000" is rejected.
+    price: OrderPrice | None = None
     count: FixedPointCount = Field(gt=0)
     client_order_id: str | None = None
     updated_client_order_id: str | None = None

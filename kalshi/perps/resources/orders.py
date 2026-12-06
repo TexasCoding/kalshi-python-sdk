@@ -183,15 +183,15 @@ def _build_amend_body(
         market_id=market_id,
     )
     if request is None:
-        if ticker is None or side is None or price is None or count is None:
+        if ticker is None or side is None or count is None:
             raise TypeError(
-                "amend() requires `ticker`, `side`, `price`, and `count` "
+                "amend() requires `ticker`, `side`, and `count` "
                 "(or pass `request=...`)."
             )
         request = AmendMarginOrderRequest(
             ticker=ticker,
             side=side,
-            price=to_decimal(price),
+            price=to_decimal(price) if price is not None else None,
             count=to_decimal(count),
             client_order_id=client_order_id,
             updated_client_order_id=updated_client_order_id,
@@ -493,8 +493,8 @@ class MarginOrdersResource(SyncResource):
         *,
         ticker: str,
         side: BookSideLiteral,
-        price: int | float | str,
         count: int | float | str,
+        price: int | float | str | None = ...,
         client_order_id: str | None = ...,
         updated_client_order_id: str | None = ...,
         expiration_time: int | None = ...,
@@ -523,11 +523,13 @@ class MarginOrdersResource(SyncResource):
         ``subaccount`` is a query param. Increasing size or changing price
         forfeits queue position (server-side). Not retried.
 
-        ``expiration_time`` is int64 Unix seconds. Omit it to preserve the
-        current expiry; ``0`` removes the expiry (good-till-canceled). A
-        nonzero value must be in the future. ``market_id`` is a stable
-        exchange market UUID; it may be supplied with ``ticker`` (ticker
-        takes precedence when both are set). Omit so the key is not sent.
+        Omit ``price`` to keep the resting price. For an expiry-only amend,
+        omit ``price`` and send the current total count. ``expiration_time``
+        is int64 Unix seconds. Omit it to preserve the current expiry; ``0``
+        removes the expiry (good-till-canceled). A nonzero value must be in
+        the future. ``market_id`` is a stable exchange market UUID; it may
+        be supplied with ``ticker`` (ticker takes precedence when both are
+        set). Omit so the key is not sent.
         """
         self._require_auth()
         body = _build_amend_body(
@@ -852,8 +854,8 @@ class AsyncMarginOrdersResource(AsyncResource):
         *,
         ticker: str,
         side: BookSideLiteral,
-        price: int | float | str,
         count: int | float | str,
+        price: int | float | str | None = ...,
         client_order_id: str | None = ...,
         updated_client_order_id: str | None = ...,
         expiration_time: int | None = ...,

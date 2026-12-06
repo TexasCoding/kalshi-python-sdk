@@ -198,6 +198,14 @@ CONTRACT_MAP: list[ContractEntry] = [
         notes="bid/contracts fields use short names with _dollars/_fp aliases",
     ),
     ContractEntry(
+        sdk_model="kalshi.models.communications.QuoteCounts",
+        spec_schema="QuoteCounts",
+    ),
+    ContractEntry(
+        sdk_model="kalshi.models.communications.GetQuoteStatsResponse",
+        spec_schema="GetQuoteStatsResponse",
+    ),
+    ContractEntry(
         sdk_model="kalshi.models.communications.CreateRFQRequest",
         spec_schema="CreateRFQRequest",
         notes="Uses serialization_alias (outbound) for target_cost → target_cost_dollars",

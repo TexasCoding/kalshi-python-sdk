@@ -40,6 +40,7 @@ from kalshi.models.communications import (
     CreateRFQResponse,
     GetCommunicationsIDResponse,
     GetQuoteResponse,
+    GetQuoteStatsResponse,
     GetRFQBatchBestQuotesResponse,
     GetRFQBatchQuotesResponse,
     GetRFQBatchResponse,
@@ -713,6 +714,17 @@ class QuotesResource(SyncResource):
             f"/communications/quotes/{_seg(quote_id, name='quote_id')}", extra_headers=extra_headers
         )
         return GetQuoteResponse.model_validate(data)
+
+    def stats(self, *, extra_headers: dict[str, str] | None = None) -> GetQuoteStatsResponse:
+        """``GET /communications/quotes/stats``. Auth required.
+
+        How many of your latest 10,000 accepted quotes you confirmed, and how
+        many count toward the quote timeout. Distinct from
+        ``GET /communications/quotes/{quote_id}``.
+        """
+        self._require_auth()
+        data = self._get("/communications/quotes/stats", extra_headers=extra_headers)
+        return GetQuoteStatsResponse.model_validate(data)
 
     @overload
     def create(
@@ -1890,6 +1902,14 @@ class AsyncQuotesResource(AsyncResource):
             f"/communications/quotes/{_seg(quote_id, name='quote_id')}", extra_headers=extra_headers
         )
         return GetQuoteResponse.model_validate(data)
+
+    async def stats(
+        self, *, extra_headers: dict[str, str] | None = None
+    ) -> GetQuoteStatsResponse:
+        """Async :meth:`QuotesResource.stats`."""
+        self._require_auth()
+        data = await self._get("/communications/quotes/stats", extra_headers=extra_headers)
+        return GetQuoteStatsResponse.model_validate(data)
 
     @overload
     async def create(

@@ -2,6 +2,44 @@
 
 All notable changes to kalshi-sdk will be documented in this file.
 
+## 22.20.0 — 2026-12-06
+
+Reconciles nightly spec drift (#597). Additive only. No breaking changes.
+Synced OpenAPI 3.39.0 (147 operations) / AsyncAPI / perps specs.
+
+### Added
+
+- Core **`communications.quotes.stats()`** (sync + async) —
+  `GET /communications/quotes/stats`. Auth required. Returns
+  `GetQuoteStatsResponse` with required `single` / `batch`
+  (`QuoteCounts`: `accepted_count`, `confirmed_count`,
+  `penalized_count`) and optional `last_burst_started_ts`. Distinct
+  from `GET /communications/quotes/{quote_id}`.
+- Perps **`MarginMarket.underlying_ticker`** (`str | None`; spec-required,
+  optional in the SDK so older payloads still parse).
+- Core **`Balance.portfolio_value_dollars`**, **`Settlement.revenue_dollars`**,
+  and **`TotalRestingOrderValue.total_resting_order_value_dollars`**
+  (`DollarDecimal | None`). The integer-cent fields are deprecated and
+  kept.
+- Core **`MultivariateEventCollection.allowed_leg_misses`**
+  (`int | None`, `>= 0`). Omitted when the collection's rule cannot be
+  read — do not treat a missing value as standard. (Closes #597).
+
+### Changed
+
+- Core **`AmendOrderV2Request.price`** and perps
+  **`AmendMarginOrderRequest.price`** are optional. Omit `price` to keep
+  the resting price; for an expiry-only amend omit `price` and send the
+  current total count. An explicit `"0.0000"` is rejected. Perps
+  `orders.amend()` kwargs no longer require `price` (`ticker`, `side`,
+  and `count` remain required).
+
+### Docs
+
+- Quote stats; `MarginMarket.underlying_ticker`; portfolio
+  `*_dollars` fields; multivariate `allowed_leg_misses`; amend omit
+  price.
+
 ## 22.19.0 — 2026-12-02
 
 Reconciles nightly spec drift (#594). Additive only. No breaking changes.

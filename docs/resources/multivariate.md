@@ -44,7 +44,7 @@ page = client.multivariate_collections.list(
     limit=100,
 )
 for c in page:
-    print(c.collection_ticker, c.title, c.price_level_structure, c.exchange_index)
+    print(c.collection_ticker, c.title, c.price_level_structure, c.exchange_index, c.allowed_leg_misses)
 ```
 
 Each collection includes required `price_level_structure` (`str`) and
@@ -53,7 +53,12 @@ bands used for **new** markets created in the collection. Existing markets
 may differ — use the minted `Market`'s fields for its current pricing.
 `is_ordered` is a legacy field (always false) and is still returned.
 
-Combo `Market` rows may include `allowed_leg_misses`; see
+`allowed_leg_misses` (`int | None`, `>= 0`) is how many selected legs may
+lose while a combo from this collection still pays Yes. `0` is a standard
+combo. Set when the collection is created and never changes; every market
+and RFQ from the collection carries the same value. Omitted only when the
+collection's rule cannot be read — do not treat a collection without it as
+standard. Combo `Market` / `RFQ` rows may include the same field; see
 [Communications](communications.md) and [Markets](markets.md).
 
 ## Select legs

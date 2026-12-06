@@ -96,7 +96,10 @@ Empty cron arrays mean continuous trading except for
 The margin order side is `bid` / `ask` (not the prediction API's `yes` / `no`).
 Order `price` is per contract, not per unit of the underlying.
 Orders create/cancel/decrease/amend are POSTs/DELETEs and are **never retried**.
-`orders.amend(..., expiration_time=)` is int64 Unix seconds: omit it to keep
+`orders.amend(..., price=)` is optional: omit it to keep the resting price.
+For an expiry-only amend, omit `price` and send the current total count. An
+explicit `"0.0000"` is rejected. `orders.amend(..., expiration_time=)` is
+int64 Unix seconds: omit it to keep
 the current expiry, or pass `0` to clear it (good-till-canceled).
 `orders.create(..., market_version=)` is the expected market version (starts
 at 1 on `MarginMarket.market_version`). If set and the market's current
@@ -233,7 +236,10 @@ perps.portfolio.cancel_cross_exit_trigger("BTC-PERP", trig.id)
   the reason has not been observed — do not read empty as proof the
   market is live.
   `MarginMarket.expiration_ts` (`AwareDatetime | None`) is omitted for
-  markets without an expiration. Optional `taker_long_volume_24h` /
+  markets without an expiration. `MarginMarket.underlying_ticker`
+  (`str | None`; spec-required, `None` if absent) is the ticker of the
+  market's underlying (e.g. `AAPL`, `BRTI`). Empty when the market has
+  no underlying. Optional `taker_long_volume_24h` /
   `taker_short_volume_24h` are 24h taker-side contract counts typed like
   `volume_24h` (`FixedPointCount | None`, `_fp` alias accepted).
 - **Mark prices** (since the v3.21.0 spec sync) — `MarginMarket` carries three

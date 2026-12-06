@@ -38,12 +38,14 @@ from kalshi.models.communications import (
     GetBlockTradeProposalsResponse,
     GetCommunicationsIDResponse,
     GetQuoteResponse,
+    GetQuoteStatsResponse,
     GetRFQBatchBestQuotesResponse,
     GetRFQBatchQuotesResponse,
     GetRFQBatchResponse,
     GetRFQResponse,
     ProposeBlockTradeRequest,
     Quote,
+    QuoteCounts,
     RFQBatch,
     RFQBatchAcceptLimit,
     RFQBatchBestQuote,
@@ -679,6 +681,76 @@ class TestGetQuote:
             comms.get_quote("gone")
 
 
+_QUOTE_COUNTS = {
+    "accepted_count": 10,
+    "confirmed_count": 7,
+    "penalized_count": 2,
+}
+
+_QUOTE_STATS = {
+    "single": _QUOTE_COUNTS,
+    "batch": {"accepted_count": 3, "confirmed_count": 1, "penalized_count": 0},
+}
+
+
+class TestQuoteStats:
+    def test_parses_required_counts(self) -> None:
+        resp = GetQuoteStatsResponse.model_validate(_QUOTE_STATS)
+        assert isinstance(resp.single, QuoteCounts)
+        assert resp.single.accepted_count == 10
+        assert resp.single.confirmed_count == 7
+        assert resp.single.penalized_count == 2
+        assert resp.batch.accepted_count == 3
+        assert resp.last_burst_started_ts is None
+
+    def test_parses_last_burst_started_ts(self) -> None:
+        resp = GetQuoteStatsResponse.model_validate(
+            {**_QUOTE_STATS, "last_burst_started_ts": "2026-12-06T12:00:00Z"}
+        )
+        assert resp.last_burst_started_ts is not None
+        assert resp.last_burst_started_ts.year == 2026
+
+    def test_missing_required_counts_raises(self) -> None:
+        with pytest.raises(ValidationError):
+            GetQuoteStatsResponse.model_validate({"single": _QUOTE_COUNTS})
+
+    @respx.mock
+    def test_returns_stats(self, comms: CommunicationsResource) -> None:
+        route = respx.get(
+            "https://test.kalshi.com/trade-api/v2/communications/quotes/stats",
+        ).mock(
+            return_value=httpx.Response(
+                200,
+                json={**_QUOTE_STATS, "last_burst_started_ts": "2026-12-06T12:00:00Z"},
+            )
+        )
+        resp = comms.quotes.stats()
+        assert route.calls[0].request.method == "GET"
+        assert str(route.calls[0].request.url) == (
+            "https://test.kalshi.com/trade-api/v2/communications/quotes/stats"
+        )
+        assert resp.single.accepted_count == 10
+        assert resp.batch.confirmed_count == 1
+        assert resp.last_burst_started_ts is not None
+
+    @respx.mock
+    def test_omits_last_burst(self, comms: CommunicationsResource) -> None:
+        respx.get(
+            "https://test.kalshi.com/trade-api/v2/communications/quotes/stats",
+        ).mock(return_value=httpx.Response(200, json=_QUOTE_STATS))
+        resp = comms.quotes.stats()
+        assert resp.last_burst_started_ts is None
+        assert resp.single.penalized_count == 2
+
+    @respx.mock
+    def test_500(self, comms: CommunicationsResource) -> None:
+        respx.get(
+            "https://test.kalshi.com/trade-api/v2/communications/quotes/stats",
+        ).mock(return_value=httpx.Response(500, json={"error": {"code": "internal"}}))
+        with pytest.raises(KalshiServerError):
+            comms.quotes.stats()
+
+
 class TestCreateQuote:
     @respx.mock
     def test_sends_correct_body(self, comms: CommunicationsResource) -> None:
@@ -1002,6 +1074,50 @@ class TestAsyncCommunications:
         await async_comms.delete_quote("q-1")
         assert route.called
 
+    async def test_quote_stats(
+        self,
+        async_comms: AsyncCommunicationsResource,
+        respx_mock: respx.MockRouter,
+    ) -> None:
+        route = respx_mock.get(
+            "https://test.kalshi.com/trade-api/v2/communications/quotes/stats",
+        ).mock(
+            return_value=httpx.Response(
+                200,
+                json={**_QUOTE_STATS, "last_burst_started_ts": "2026-12-06T12:00:00Z"},
+            )
+        )
+        resp = await async_comms.quotes.stats()
+        assert route.calls[0].request.method == "GET"
+        assert str(route.calls[0].request.url) == (
+            "https://test.kalshi.com/trade-api/v2/communications/quotes/stats"
+        )
+        assert resp.single.accepted_count == 10
+        assert resp.last_burst_started_ts is not None
+
+    async def test_quote_stats_omits_last_burst(
+        self,
+        async_comms: AsyncCommunicationsResource,
+        respx_mock: respx.MockRouter,
+    ) -> None:
+        respx_mock.get(
+            "https://test.kalshi.com/trade-api/v2/communications/quotes/stats",
+        ).mock(return_value=httpx.Response(200, json=_QUOTE_STATS))
+        resp = await async_comms.quotes.stats()
+        assert resp.last_burst_started_ts is None
+        assert resp.batch.accepted_count == 3
+
+    async def test_quote_stats_500(
+        self,
+        async_comms: AsyncCommunicationsResource,
+        respx_mock: respx.MockRouter,
+    ) -> None:
+        respx_mock.get(
+            "https://test.kalshi.com/trade-api/v2/communications/quotes/stats",
+        ).mock(return_value=httpx.Response(500, json={"error": {"code": "internal"}}))
+        with pytest.raises(KalshiServerError):
+            await async_comms.quotes.stats()
+
     async def test_list_quotes_raises_without_creator_filter(
         self,
         async_comms: AsyncCommunicationsResource,
@@ -1107,6 +1223,13 @@ class TestCommunicationsAuthGuard:
     ) -> None:
         with pytest.raises(AuthRequiredError):
             unauth_comms.get_quote("q-1")
+
+    def test_quote_stats_requires_auth(
+        self,
+        unauth_comms: CommunicationsResource,
+    ) -> None:
+        with pytest.raises(AuthRequiredError):
+            unauth_comms.quotes.stats()
 
     def test_create_quote_requires_auth(
         self,

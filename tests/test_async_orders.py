@@ -594,6 +594,32 @@ class TestAsyncAmendOrderV2:
         )
         assert result.order_id == "ord-1"
 
+    @respx.mock
+    @pytest.mark.asyncio
+    async def test_omitting_price_sends_body_without_price(
+        self,
+        orders: AsyncOrdersResource,
+    ) -> None:
+        route = respx.post(
+            "https://test.kalshi.com/trade-api/v2/portfolio/events/orders/ord-1/amend",
+        ).mock(
+            return_value=httpx.Response(
+                200,
+                json={"order_id": "ord-1", "ts_ms": 0},
+            )
+        )
+        await orders.amend_v2(
+            "ord-1",
+            request=AmendOrderV2Request(
+                ticker="MKT-A",
+                side="ask",
+                count=Decimal("10"),
+            ),
+        )
+        body = json.loads(route.calls[0].request.content)
+        assert "price" not in body
+        assert body["count"] == "10"
+
 
 class TestAsyncDecreaseOrderV2:
     @respx.mock

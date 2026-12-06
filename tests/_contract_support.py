@@ -668,6 +668,11 @@ METHOD_ENDPOINT_MAP: list[MethodEndpointEntry] = [
         path_template="/communications/quotes/{quote_id}",
     ),
     MethodEndpointEntry(
+        sdk_method="kalshi.resources.communications.QuotesResource.stats",
+        http_method="GET",
+        path_template="/communications/quotes/stats",
+    ),
+    MethodEndpointEntry(
         sdk_method="kalshi.resources.communications.QuotesResource.delete",
         http_method="DELETE",
         path_template="/communications/quotes/{quote_id}",
@@ -2275,6 +2280,14 @@ PERPS_EXCLUSIONS: dict[tuple[str, str], Exclusion] = {
             "spec adds minimum_quantity as required; the SDK keeps it optional "
             "(None when absent) so payloads/fixtures predating the field still "
             "validate and the change ships as a minor release (22.9.0)."
+        ),
+        kind="server_omits_despite_required",
+    ),
+    ("kalshi.perps.models.markets.MarginMarket", "underlying_ticker"): Exclusion(
+        reason=(
+            "spec adds underlying_ticker as required (2026-12-06); the SDK keeps "
+            "it optional (None when absent) so older payloads that omit it still "
+            "validate and the change ships as a minor release (22.20.0)."
         ),
         kind="server_omits_despite_required",
     ),

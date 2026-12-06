@@ -36,13 +36,15 @@ rows from every shard.
 
 ```python
 bal = client.portfolio.balance()
-print(bal.balance, bal.balance_dollars, bal.portfolio_value, bal.updated_ts)
+print(bal.balance, bal.balance_dollars, bal.portfolio_value, bal.portfolio_value_dollars, bal.updated_ts)
 ```
 
 `Balance.balance` and `portfolio_value` are **integer cents**.
 `Balance.balance_dollars` (required, new in v2.1.0) is the same amount as a
 `DollarDecimal` — use whichever shape your code expects without manually
-dividing by 100.
+dividing by 100. `portfolio_value` is deprecated; prefer
+`portfolio_value_dollars` (`DollarDecimal | None`) for the exact
+fixed-point value.
 
 `Balance.balance_breakdown` (optional, also new in v2.1.0) splits the total
 across exchange shards:
@@ -139,14 +141,16 @@ page = client.portfolio.settlements(
     limit=200,
 )
 for s in page:
-    print(s.ticker, s.settled_at, s.market_result, s.revenue, s.value_dollars)
+    print(s.ticker, s.settled_at, s.market_result, s.revenue, s.revenue_dollars, s.value_dollars)
 
 # Or:
 for s in client.portfolio.settlements_all():
     ...
 ```
 
-`value` is integer cents (deprecated). `value_dollars` is the exact
+`revenue` is integer cents (deprecated). `revenue_dollars` is the exact
+fixed-point payout after any settlement rounding fee. `value` is integer
+cents (deprecated). `value_dollars` is the exact
 fixed-point payout of a single yes contract; omitted, like `value`, when
 the market has no recorded settlement value.
 
@@ -181,7 +185,8 @@ Standard `Page[Fill]` pagination — see [Pagination](../pagination.md).
 
 ```python
 total = client.portfolio.total_resting_order_value()
-print(total.total_resting_order_value)  # integer cents
+print(total.total_resting_order_value)  # integer cents (deprecated)
+print(total.total_resting_order_value_dollars)  # DollarDecimal | None
 for shard in total.resting_order_value_breakdown:
     # IndexedBalance.balance is DollarDecimal, not cents
     print(shard.exchange_index, shard.balance)
