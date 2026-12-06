@@ -674,6 +674,39 @@ class TestAmend:
         body = req.model_dump(exclude_none=True, by_alias=True, mode="json")
         assert "market_id" not in body
 
+    def test_omitting_price_drops_key(self) -> None:
+        req = AmendMarginOrderRequest(ticker="BTC-PERP", side="bid", count="80")
+        body = req.model_dump(exclude_none=True, by_alias=True, mode="json")
+        assert "price" not in body
+        assert body["count"] == "80"
+
+    @respx.mock
+    def test_omitting_price_via_kwargs(self, perps_client: PerpsClient) -> None:
+        route = respx.post(f"{BASE}/margin/orders/ord-1/amend").mock(
+            return_value=httpx.Response(200, json={"order_id": "ord-1"})
+        )
+        perps_client.orders.amend(
+            "ord-1", ticker="BTC-PERP", side="bid", count="80"
+        )
+        body = json.loads(route.calls[0].request.content)
+        assert "price" not in body
+        assert body["ticker"] == "BTC-PERP"
+        assert body["count"] == "80"
+
+    @respx.mock
+    def test_omitting_price_via_request(self, perps_client: PerpsClient) -> None:
+        route = respx.post(f"{BASE}/margin/orders/ord-1/amend").mock(
+            return_value=httpx.Response(200, json={"order_id": "ord-1"})
+        )
+        perps_client.orders.amend(
+            "ord-1",
+            request=AmendMarginOrderRequest(
+                ticker="BTC-PERP", side="bid", count="80"
+            ),
+        )
+        body = json.loads(route.calls[0].request.content)
+        assert "price" not in body
+
     def test_market_id_rejects_non_string(self) -> None:
         with pytest.raises(ValidationError):
             AmendMarginOrderRequest(
@@ -715,7 +748,7 @@ class TestAmend:
             )
 
     def test_missing_required_raises(self, perps_client: PerpsClient) -> None:
-        with pytest.raises(TypeError):
+        with pytest.raises(TypeError, match=r"`ticker`, `side`, and `count`"):
             perps_client.orders.amend("ord-1", ticker="BTC-PERP", side="bid")
 
     @respx.mock
@@ -747,6 +780,35 @@ class TestAmend:
         assert resp.order_id == "ord-1"
         body = json.loads(route.calls[0].request.content)
         assert body["market_id"] == "11111111-1111-1111-1111-111111111111"
+        await async_perps_client.close()
+
+    @respx.mock
+    async def test_async_omitting_price_via_kwargs(
+        self, async_perps_client: AsyncPerpsClient
+    ) -> None:
+        route = respx.post(f"{BASE}/margin/orders/ord-1/amend").mock(
+            return_value=httpx.Response(200, json={"order_id": "ord-1"})
+        )
+        await async_perps_client.orders.amend(
+            "ord-1", ticker="BTC-PERP", side="bid", count="80"
+        )
+        body = json.loads(route.calls[0].request.content)
+        assert "price" not in body
+        await async_perps_client.close()
+
+    @respx.mock
+    async def test_async_omitting_price_via_request(
+        self, async_perps_client: AsyncPerpsClient
+    ) -> None:
+        route = respx.post(f"{BASE}/margin/orders/ord-1/amend").mock(
+            return_value=httpx.Response(200, json={"order_id": "ord-1"})
+        )
+        await async_perps_client.orders.amend(
+            "ord-1",
+            request=AmendMarginOrderRequest(ticker="BTC-PERP", side="bid", count="80"),
+        )
+        body = json.loads(route.calls[0].request.content)
+        assert "price" not in body
         await async_perps_client.close()
 
 

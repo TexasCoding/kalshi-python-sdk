@@ -64,6 +64,9 @@ class MultivariateEventCollection(BaseModel):
     price_ranges: NullableList[dict[str, Any]]
     # Optional: exchange shard inherited from the collection's series.
     exchange_index: int | None = None
+    # Combo-only. Omitted when the collection's rule cannot be read — do
+    # not treat a missing value as standard.
+    allowed_leg_misses: int | None = None
 
     model_config = {"extra": "allow", "populate_by_name": True}
 

@@ -25,6 +25,7 @@ Auth required throughout.
 | `rfqs.delete(rfq_id)` | `DELETE /communications/rfqs/{rfq_id}` |
 | `quotes.list(...)` / `quotes.list_all(...)` | `GET /communications/quotes` |
 | `quotes.get(quote_id)` | `GET /communications/quotes/{quote_id}` |
+| `quotes.stats()` | `GET /communications/quotes/stats` |
 | `quotes.create(...)` | `POST /communications/quotes` |
 | `quotes.delete(quote_id)` | `DELETE /communications/quotes/{quote_id}` |
 | `quotes.accept(quote_id, *, accepted_side)` | `PUT /communications/quotes/{quote_id}/accept` |
@@ -151,6 +152,22 @@ for q in client.communications.quotes.list_all(
 
 `min_ts` / `max_ts` are also accepted by the deprecated `list_quotes` /
 `list_all_quotes` forwarders.
+
+## Quote stats
+
+`quotes.stats()` returns how many of your latest 10,000 accepted quotes you
+confirmed, and how many count toward the [quote timeout](https://docs.kalshi.com/getting_started/rfqs#post-only-quotes).
+Auth required. Distinct from `quotes.get(quote_id)`.
+
+```python
+stats = client.communications.quotes.stats()
+print(stats.single.accepted_count, stats.single.confirmed_count, stats.single.penalized_count)
+print(stats.batch.accepted_count)
+print(stats.last_burst_started_ts)  # None if you have had no burst
+```
+
+`single` and `batch` are `QuoteCounts`. `last_burst_started_ts` is omitted
+when you have had no quote burst.
 
 ## Post-only quotes
 

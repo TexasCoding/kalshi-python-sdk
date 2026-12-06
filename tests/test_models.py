@@ -20,7 +20,7 @@ from kalshi.models.order_groups import (
     OrderGroup,
 )
 from kalshi.models.orders import Fill, Order
-from kalshi.models.portfolio import MarketPosition, Settlement
+from kalshi.models.portfolio import Balance, MarketPosition, Settlement, TotalRestingOrderValue
 from kalshi.types import to_decimal
 from tests._model_fixtures import (
     candlestick_dict,
@@ -546,6 +546,68 @@ class TestSettlementV3180Fields:
         )
         assert s.value is None
         assert s.value_dollars is None
+
+    def test_revenue_dollars_parses(self) -> None:
+        s = Settlement.model_validate(
+            settlement_dict(ticker="T", revenue=100, revenue_dollars="1.0000")
+        )
+        assert s.revenue == 100
+        assert s.revenue_dollars == Decimal("1.0000")
+
+    def test_revenue_dollars_omitted(self) -> None:
+        s = Settlement.model_validate(settlement_dict(ticker="T", revenue=50))
+        assert s.revenue == 50
+        assert s.revenue_dollars is None
+
+
+class TestBalancePortfolioValueDollars:
+    def test_parses(self) -> None:
+        b = Balance.model_validate(
+            {
+                "balance": 50000,
+                "balance_dollars": "500.00",
+                "portfolio_value": 75000,
+                "portfolio_value_dollars": "750.0000",
+                "updated_ts": 1700000000,
+            }
+        )
+        assert b.portfolio_value == 75000
+        assert b.portfolio_value_dollars == Decimal("750.0000")
+
+    def test_omitted(self) -> None:
+        b = Balance.model_validate(
+            {
+                "balance": 50000,
+                "balance_dollars": "500.00",
+                "portfolio_value": 75000,
+                "updated_ts": 1700000000,
+            }
+        )
+        assert b.portfolio_value == 75000
+        assert b.portfolio_value_dollars is None
+
+
+class TestTotalRestingOrderValueDollars:
+    def test_parses(self) -> None:
+        t = TotalRestingOrderValue.model_validate(
+            {
+                "total_resting_order_value": 12345,
+                "total_resting_order_value_dollars": "123.4500",
+                "resting_order_value_breakdown": [],
+            }
+        )
+        assert t.total_resting_order_value == 12345
+        assert t.total_resting_order_value_dollars == Decimal("123.4500")
+
+    def test_omitted(self) -> None:
+        t = TotalRestingOrderValue.model_validate(
+            {
+                "total_resting_order_value": 12345,
+                "resting_order_value_breakdown": [],
+            }
+        )
+        assert t.total_resting_order_value == 12345
+        assert t.total_resting_order_value_dollars is None
 
 
 class TestTradeV3180Fields:

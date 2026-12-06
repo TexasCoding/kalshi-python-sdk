@@ -112,6 +112,18 @@ class TestMultivariateEventCollectionModel:
         )
         assert c.price_ranges == []
 
+    def test_allowed_leg_misses_parses(self) -> None:
+        c = MultivariateEventCollection.model_validate(
+            multivariate_event_collection_dict(allowed_leg_misses=1)
+        )
+        assert c.allowed_leg_misses == 1
+
+    def test_allowed_leg_misses_omitted(self) -> None:
+        c = MultivariateEventCollection.model_validate(
+            multivariate_event_collection_dict()
+        )
+        assert c.allowed_leg_misses is None
+
 
 class TestTickerPairModel:
     def test_parse_and_serialize(self) -> None:

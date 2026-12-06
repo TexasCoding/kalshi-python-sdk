@@ -40,13 +40,15 @@ class Balance(BaseModel):
 
     ``balance`` is integer cents (legacy field). ``balance_dollars`` is the
     same value as a fixed-point dollar string, added by spec v3.18.0 and
-    now required on every response. ``balance_breakdown`` (optional) splits
-    the total across exchange shards when present.
+    now required on every response. ``portfolio_value`` is integer cents
+    (deprecated); prefer ``portfolio_value_dollars``. ``balance_breakdown``
+    (optional) splits the total across exchange shards when present.
     """
 
     balance: int
     balance_dollars: DollarDecimal
     portfolio_value: int
+    portfolio_value_dollars: DollarDecimal | None = None
     updated_ts: UnixSecondsTimestamp
     balance_breakdown: list[IndexedBalance] | None = None
 
@@ -59,12 +61,15 @@ class TotalRestingOrderValue(BaseModel):
     Spec: "intended for use by FCM members (rare)". Non-FCM accounts see
     403 on this endpoint (demo audit 2026-04-18).
 
-    ``resting_order_value_breakdown`` (required as of OpenAPI 3.28.0) splits
-    the total across exchange shards. Each :class:`IndexedBalance.balance`
-    is a :class:`~kalshi.types.DollarDecimal`, not integer cents.
+    ``total_resting_order_value`` is integer cents (deprecated); prefer
+    ``total_resting_order_value_dollars``. ``resting_order_value_breakdown``
+    (required as of OpenAPI 3.28.0) splits the total across exchange shards.
+    Each :class:`IndexedBalance.balance` is a
+    :class:`~kalshi.types.DollarDecimal`, not integer cents.
     """
 
     total_resting_order_value: int
+    total_resting_order_value_dollars: DollarDecimal | None = None
     resting_order_value_breakdown: list[IndexedBalance]
 
     model_config = {"extra": "allow"}
@@ -209,6 +214,8 @@ class Settlement(BaseModel):
         validation_alias=AliasChoices("no_total_cost_dollars", "no_total_cost"),
     )
     revenue: int
+    # Exact fixed-point payout; `revenue` is deprecated integer cents.
+    revenue_dollars: DollarDecimal | None = None
     settled_time: AwareDatetime
     fee_cost: DollarDecimal | None = Field(
         validation_alias=AliasChoices("fee_cost_dollars", "fee_cost"),

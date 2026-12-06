@@ -208,6 +208,26 @@ class GetQuoteResponse(BaseModel):
     model_config = {"extra": "allow"}
 
 
+class QuoteCounts(BaseModel):
+    """Accepted / confirmed / penalized counts for GET /communications/quotes/stats."""
+
+    accepted_count: int
+    confirmed_count: int
+    penalized_count: int
+
+    model_config = {"extra": "allow"}
+
+
+class GetQuoteStatsResponse(BaseModel):
+    """Response for GET /communications/quotes/stats."""
+
+    single: QuoteCounts
+    batch: QuoteCounts
+    last_burst_started_ts: AwareDatetime | None = None
+
+    model_config = {"extra": "allow"}
+
+
 class CreateQuoteRequest(BaseModel):
     """Body for POST /communications/quotes.
 
