@@ -2641,7 +2641,7 @@ paths:
       x-mint:
         content: |
           <Note>
-          **Rate limit:** 2 tokens per request. See `GET /trade-api/v2/account/endpoint_costs` for current non-default endpoint costs.
+          **Rate limit:** 1 token per request. See `GET /trade-api/v2/account/endpoint_costs` for current non-default endpoint costs.
           </Note>
       tags:
         - communications
@@ -3293,6 +3293,36 @@ paths:
           $ref: '#/components/responses/UnauthorizedError'
         '409':
           $ref: '#/components/responses/CreateQuoteConflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /communications/quotes/stats:
+    get:
+      operationId: GetQuoteStats
+      summary: Get Quote Stats
+      description: |
+        How many of your latest 10,000 accepted quotes you confirmed, and how many count toward the [quote timeout](/getting_started/rfqs#post-only-quotes).
+
+        **Quote burst:** once an hour, if you would be timed out, you get a three-minute burst instead, during which a lower confirmation rate is allowed.
+
+        **Rate limit:** one request per second, in its own bucket.
+      tags:
+        - communications
+      security:
+        - kalshiAccessKey: []
+          kalshiAccessSignature: []
+          kalshiAccessTimestamp: []
+      responses:
+        '200':
+          description: Quote stats retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetQuoteStatsResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
         '500':
           $ref: '#/components/responses/InternalServerError'
 
@@ -7854,7 +7884,11 @@ components:
         portfolio_value:
           type: integer
           format: int64
-          description: Member's portfolio value in cents for the requested account and exchange index. It includes all exchange indexes when `exchange_index` is omitted.
+          deprecated: true
+          description: "DEPRECATED: Member's portfolio value in cents, rounded down to a whole cent, for the requested account and exchange index. It includes all exchange indexes when `exchange_index` is omitted. Use `portfolio_value_dollars` instead."
+        portfolio_value_dollars:
+          $ref: '#/components/schemas/FixedPointDollars'
+          description: Member's portfolio value as a fixed-point dollar string for the requested account and exchange index. It includes all exchange indexes when `exchange_index` is omitted.
         updated_ts:
           type: integer
           format: int64
@@ -8136,7 +8170,11 @@ components:
           description: Total cost basis of all NO contracts in fixed-point dollars.
         revenue:
           type: integer
-          description: Total revenue earned from this settlement in cents (winning contracts pay out 100 cents each).
+          deprecated: true
+          description: 'DEPRECATED: Total revenue earned from this settlement in cents, rounded down to a whole cent. Use `revenue_dollars` instead.'
+        revenue_dollars:
+          $ref: '#/components/schemas/FixedPointDollars'
+          description: Total payout for this position after any settlement rounding fee, in fixed-point dollars. Exact where `revenue` drops a fraction of a cent. Always returned; not listed as required so that a client generated from this spec still reads responses from a server that predates the field.
         settled_time:
           type: string
           format: date-time
@@ -8164,7 +8202,11 @@ components:
       properties:
         total_resting_order_value:
           type: integer
-          description: Total value of resting orders in cents
+          deprecated: true
+          description: 'DEPRECATED: Total value of resting orders in cents, rounded down to a whole cent. Use `total_resting_order_value_dollars` instead.'
+        total_resting_order_value_dollars:
+          $ref: '#/components/schemas/FixedPointDollars'
+          description: Total value of resting orders as a fixed-point dollar string.
         resting_order_value_breakdown:
           type: array
           items:
@@ -10274,6 +10316,42 @@ components:
           $ref: '#/components/schemas/Quote'
           description: The details of the requested quote
 
+    GetQuoteStatsResponse:
+      type: object
+      required:
+        - single
+        - batch
+      properties:
+        single:
+          allOf:
+            - $ref: '#/components/schemas/QuoteCounts'
+          description: Your accepted quotes on single RFQs.
+        batch:
+          allOf:
+            - $ref: '#/components/schemas/QuoteCounts'
+          description: Your accepted quotes on RFQ batches. An accepted batch quote counts once.
+        last_burst_started_ts:
+          type: string
+          format: date-time
+          description: When your latest burst began. Omitted if you have had none.
+
+    QuoteCounts:
+      type: object
+      required:
+        - accepted_count
+        - confirmed_count
+        - penalized_count
+      properties:
+        accepted_count:
+          type: integer
+          description: Accepted quotes.
+        confirmed_count:
+          type: integer
+          description: Of those, the quotes you confirmed, apart from any in `penalized_count`.
+        penalized_count:
+          type: integer
+          description: Of those, the quotes cancelled in a way that counts toward your quote timeout.
+
     CreateQuoteRequest:
       type: object
       required:
@@ -11310,7 +11388,6 @@ components:
       required:
         - ticker
         - side
-        - price
         - count
       example:
         ticker: HIGHNY-24JAN01-T60
@@ -11332,9 +11409,11 @@ components:
           x-oapi-codegen-extra-tags:
             validate: required,oneof=bid ask
         price:
-          $ref: '#/components/schemas/FixedPointDollars'
-          description: Updated price for the order in fixed-point dollars.
-          x-go-type-skip-optional-pointer: true
+          allOf:
+            - $ref: '#/components/schemas/FixedPointDollars'
+          description: >-
+            New limit price in fixed-point dollars. Omit to keep the resting price.
+            Event markets reject an explicit "0.0000", which requests a price change.
         count:
           $ref: '#/components/schemas/FixedPointCount'
           description: Updated total/max fillable count for the order. Set this to the order's already filled count plus the desired resting remaining count after the amend.
@@ -11354,8 +11433,8 @@ components:
           description: >-
             New Unix expiration timestamp in seconds. Omit to preserve the current
             expiry, or use 0 to remove it (good-till-canceled). A nonzero expiry
-            must be in the future. Send the current price and total quantity for
-            an expiry-only amendment; this preserves queue position.
+            must be in the future. For an expiry-only amendment, omit the price
+            and send the current total quantity to preserve queue position.
         exchange_index:
           allOf:
             - $ref: '#/components/schemas/ExchangeIndex'
@@ -11689,6 +11768,15 @@ components:
           description: Price bands and tick sizes in fixed-point dollars for new markets created in this collection. Use these ranges to determine valid prices rather than hardcoding the structure name.
           items:
             $ref: '#/components/schemas/PriceRange'
+        allowed_leg_misses:
+          type: integer
+          minimum: 0
+          description: >-
+            The number of selected legs that may lose while a combo from this collection still pays Yes. `0` is a
+            standard combo, in which every selected leg must win. With `1`, a combo of N legs pays Yes when at
+            least N-1 legs win. Set when the collection is created and never changes; every market and RFQ from
+            the collection carries the same value. Omitted only when the collection's rule cannot be read: do
+            not treat a collection without it as standard.
 
     GetMultivariateEventCollectionResponse:
       type: object
