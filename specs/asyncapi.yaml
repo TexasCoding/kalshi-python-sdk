@@ -319,6 +319,7 @@ channels:
       - No additional channel-level authentication beyond the authenticated WebSocket connection
       - Receives lifecycle notifications for all markets and events except multivariate ones (tickers starting with `KXMVE`, sent on `multivariate_market_lifecycle`) and cover markets (tickers starting with `KXRFQ`, sent on `cover_market_lifecycle`); `market_ticker` filters are not supported
       - Event creation notifications
+      - Event finalization notifications, sent once every market in an event has settled
 
       **Use case:** Tracking market lifecycle including creation, de(activation), close date changes, determination, settlement, price level structure changes, and metadata updates
     messages:
@@ -332,6 +333,8 @@ channels:
         $ref: '#/components/messages/milestoneUpdated'
       eventFeeUpdate:
         $ref: '#/components/messages/eventFeeUpdate'
+      eventFinalized:
+        $ref: '#/components/messages/eventFinalized'
 
   multivariate_market_lifecycle:
     address: multivariate_market_lifecycle
@@ -1127,6 +1130,17 @@ operations:
       $ref: '#/channels/market_lifecycle_v2'
     messages:
       - $ref: '#/channels/market_lifecycle_v2/messages/eventFeeUpdate'
+    tags:
+      - name: market-data
+
+  receiveEventFinalized:
+    action: send
+    title: Event Finalized
+    summary: Receive a notification when every market in an event has settled
+    channel:
+      $ref: '#/channels/market_lifecycle_v2'
+    messages:
+      - $ref: '#/channels/market_lifecycle_v2/messages/eventFinalized'
     tags:
       - name: market-data
 
@@ -2489,6 +2503,28 @@ components:
               event_ticker: "KXBTCD-26MAY2018"
               fee_type_override: null
               fee_multiplier_override: null
+
+    eventFinalized:
+      name: event_finalized
+      title: Event Finalized
+      summary: Emitted once every market in an event has settled
+      description: |
+        Delivered on the `market_lifecycle_v2` channel only, after the `settled` message for the event's last market.
+        An event that still has an unsettled market does not emit it.
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/eventFinalizedPayload'
+      examples:
+        - name: eventFinalized
+          summary: Every market in the event has settled
+          payload:
+            type: event_finalized
+            sending_ts_ms: 1669149841234
+            sid: 5
+            seq: 11
+            msg:
+              event_ticker: "KXBTCD-26MAY2018"
+              finalized_ts: 1669149841
 
     marketPosition:
       name: market_position
@@ -4603,6 +4639,31 @@ components:
               type: [number, "null"]
               description: Event fee multiplier override. `null` when the override has been cleared.
               x-rust-type: crate::wire::JsonNumber
+        sending_ts_ms:
+          $ref: '#/components/schemas/sendingTimestampMs'
+
+    eventFinalizedPayload:
+      type: object
+      required: ["type", "sid", "seq", "msg"]
+      properties:
+        type:
+          type: string
+          const: "event_finalized"
+        sid:
+          $ref: '#/components/schemas/subscriptionId'
+        seq:
+          $ref: '#/components/schemas/sequenceNumber'
+        msg:
+          type: object
+          required: ["event_ticker", "finalized_ts"]
+          properties:
+            event_ticker:
+              type: string
+              description: Unique identifier for the event
+            finalized_ts:
+              type: integer
+              description: Unix timestamp for when the event's last market settled (in seconds). Equal to the `settled_ts` of that market's `settled` message
+              format: int64
         sending_ts_ms:
           $ref: '#/components/schemas/sendingTimestampMs'
 

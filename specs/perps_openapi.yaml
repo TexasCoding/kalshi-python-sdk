@@ -320,7 +320,8 @@ paths:
           margin runs from `price` to the next settlement mark. To make a customer whole, use the
           price of the fill being reversed.
         - `side` and `count` describe the position being moved: `long` moves a long of `count`
-          contracts, `short` moves a short. `count` must be a whole number of contracts. The source's
+          contracts, `short` moves a short. Markets with `fractional_trading_enabled` set to true accept transfers
+          in increments of 0.01 contracts. Other markets require whole contracts. The source's
           current position is not checked; moving more than it holds, or the other side, flips or
           grows its position.
         - `client_transfer_id` makes the request idempotent per source subtrader: once a transfer
@@ -900,6 +901,22 @@ paths:
             $ref: '#/components/schemas/MarginMarketStatus'
           x-go-type-skip-optional-pointer: true
           description: Filter by market status (e.g. active, inactive, finalized)
+        - name: tickers
+          in: query
+          required: false
+          description: Comma-separated list of margin market tickers to return (maximum 100). Tickers that are not margin markets are ignored.
+          schema:
+            type: array
+            items:
+              type: string
+              minLength: 1
+              maxLength: 200
+            maxItems: 100
+          style: form
+          explode: false
+          x-go-type-skip-optional-pointer: true
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,max=100,dive,required,max=200
       responses:
         '200':
           description: Markets retrieved successfully
@@ -2467,7 +2484,7 @@ components:
         count:
           allOf:
             - $ref: '#/components/schemas/FixedPointCount'
-          description: Contracts to move, as a whole number of exchange contracts (e.g. "10").
+          description: Contracts to move. Use increments of 0.01 when fractional trading is enabled for the market, otherwise use whole contracts.
           x-oapi-codegen-extra-tags:
             validate: required
         price:
