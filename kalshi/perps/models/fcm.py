@@ -155,9 +155,10 @@ class CreateMarginFCMPositionTransferRequest(BaseModel):
     Moves a perps position in one market from a source FCM subtrader into a
     subtrader under the FCM's error account. Supply ``ticker`` or
     ``market_id`` (ticker wins if both). ``count`` is a FixedPointCount
-    string of whole contracts; ``price`` is a FixedPointDollars transfer
-    price per contract (greater than zero). ``client_transfer_id`` is a
-    required UUID idempotency key per source subtrader.
+    string; markets with ``fractional_trading_enabled`` accept 0.01
+    increments, otherwise whole contracts. ``price`` is a FixedPointDollars
+    transfer price per contract (greater than zero). ``client_transfer_id``
+    is a required UUID idempotency key per source subtrader.
     """
 
     source_subtrader_id: str
