@@ -19,6 +19,7 @@ from kalshi.ws.models.communications import CommunicationsMessage
 from kalshi.ws.models.cover import CoverMarketLifecycleMessage
 from kalshi.ws.models.ebattle import EbattleScoresMatchlistMessage, EbattleScoresMessage
 from kalshi.ws.models.event_fee import EventFeeUpdateMessage
+from kalshi.ws.models.event_finalized import EventFinalizedMessage
 from kalshi.ws.models.fill import FillMessage
 from kalshi.ws.models.market_lifecycle import MarketLifecycleMessage
 from kalshi.ws.models.market_positions import MarketPositionsMessage
@@ -46,6 +47,7 @@ MESSAGE_MODELS: dict[str, type[BaseModel]] = {
     "order_group_updates": OrderGroupMessage,
     "market_lifecycle_v2": MarketLifecycleMessage,
     "event_fee_update": EventFeeUpdateMessage,
+    "event_finalized": EventFinalizedMessage,
     "milestone_updated": MilestoneUpdatedMessage,
     "multivariate_market_lifecycle": MultivariateLifecycleMessage,
     "cover_market_lifecycle": CoverMarketLifecycleMessage,

@@ -35,6 +35,7 @@ from kalshi.ws.models.ebattle import (
     EbattleScoresMatchlistMessage,
     EbattleScoresMessage,
 )
+from kalshi.ws.models.event_finalized import EventFinalizedMessage
 from kalshi.ws.models.fill import FillMessage, FillPayload
 from kalshi.ws.models.market_lifecycle import MarketLifecycleMessage
 from kalshi.ws.models.market_positions import MarketPositionsMessage, MarketPositionsPayload
@@ -812,6 +813,59 @@ class TestMarketLifecycleModel:
         msg = MarketLifecycleMessage.model_validate(raw)
         assert msg.msg.settlement_value == Decimal("1.00")
         assert msg.msg.settled_ts == 1700300000
+
+
+class TestEventFinalizedModel:
+    def test_parse_with_sending_ts_ms(self) -> None:
+        raw = {
+            "type": "event_finalized",
+            "sid": 5,
+            "seq": 11,
+            "sending_ts_ms": 1669149841234,
+            "msg": {
+                "event_ticker": "KXBTCD-26MAY2018",
+                "finalized_ts": 1669149841,
+            },
+        }
+        msg = EventFinalizedMessage.model_validate(raw)
+        assert msg.type == "event_finalized"
+        assert msg.sid == 5
+        assert msg.seq == 11
+        assert msg.sending_ts_ms == 1669149841234
+        assert msg.msg.event_ticker == "KXBTCD-26MAY2018"
+        assert msg.msg.finalized_ts == 1669149841
+
+    def test_parse_without_sending_ts_ms(self) -> None:
+        raw = {
+            "type": "event_finalized",
+            "sid": 5,
+            "seq": 11,
+            "msg": {
+                "event_ticker": "KXBTCD-26MAY2018",
+                "finalized_ts": 1669149841,
+            },
+        }
+        msg = EventFinalizedMessage.model_validate(raw)
+        assert msg.sending_ts_ms is None
+        assert msg.msg.finalized_ts == 1669149841
+
+    def test_missing_event_ticker_raises(self) -> None:
+        raw = {
+            "type": "event_finalized",
+            "sid": 5,
+            "msg": {"finalized_ts": 1669149841},
+        }
+        with pytest.raises(ValidationError):
+            EventFinalizedMessage.model_validate(raw)
+
+    def test_missing_finalized_ts_raises(self) -> None:
+        raw = {
+            "type": "event_finalized",
+            "sid": 5,
+            "msg": {"event_ticker": "KXBTCD-26MAY2018"},
+        }
+        with pytest.raises(ValidationError):
+            EventFinalizedMessage.model_validate(raw)
 
 
 # ---------- Multivariate ----------

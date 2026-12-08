@@ -17,6 +17,7 @@ from kalshi.ws.models.ebattle import (
     EbattleScoresMessage,
 )
 from kalshi.ws.models.event_fee import EventFeeUpdateMessage
+from kalshi.ws.models.event_finalized import EventFinalizedMessage
 from kalshi.ws.models.market_positions import MarketPositionsMessage
 from kalshi.ws.models.milestone import MilestoneUpdatedMessage
 from kalshi.ws.models.user_orders import UserOrdersMessage
@@ -203,6 +204,31 @@ class TestMessageDispatcher:
         assert msg.type == "cover_market_lifecycle"
         assert msg.msg.event_type == "determined"
         assert msg.msg.result == "no"
+
+    async def test_dispatch_event_finalized(self) -> None:
+        """#601: event_finalized rides the market_lifecycle_v2 channel."""
+        mgr = FakeSubManager()
+        sub = mgr.add(5, "market_lifecycle_v2")
+        dispatcher = MessageDispatcher(sub_mgr=mgr)  # type: ignore[arg-type]
+        raw = json.dumps(
+            {
+                "type": "event_finalized",
+                "sid": 5,
+                "seq": 11,
+                "sending_ts_ms": 1669149841234,
+                "msg": {
+                    "event_ticker": "KXBTCD-26MAY2018",
+                    "finalized_ts": 1669149841,
+                },
+            }
+        )
+        await dispatcher.dispatch(json.loads(raw))
+        msg = await sub.queue.get()
+        assert isinstance(msg, EventFinalizedMessage)
+        assert msg.type == "event_finalized"
+        assert msg.msg.event_ticker == "KXBTCD-26MAY2018"
+        assert msg.msg.finalized_ts == 1669149841
+        assert msg.sending_ts_ms == 1669149841234
 
     async def test_dispatch_event_fee_update_cleared(self) -> None:
         """Override cleared: both override fields arrive present-but-null."""
@@ -449,6 +475,7 @@ class TestMessageDispatcher:
             "order_group_updates",
             "market_lifecycle_v2",
             "event_fee_update",
+            "event_finalized",
             "milestone_updated",
             "multivariate_market_lifecycle",
             "cover_market_lifecycle",

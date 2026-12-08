@@ -37,6 +37,7 @@ from kalshi.ws.models.communications import CommunicationsMessage
 from kalshi.ws.models.cover import CoverMarketLifecycleMessage
 from kalshi.ws.models.ebattle import EbattleScoresMatchlistMessage, EbattleScoresMessage
 from kalshi.ws.models.event_fee import EventFeeUpdateMessage
+from kalshi.ws.models.event_finalized import EventFinalizedMessage
 from kalshi.ws.models.fill import FillMessage
 from kalshi.ws.models.market_lifecycle import MarketLifecycleMessage
 from kalshi.ws.models.market_positions import MarketPositionsMessage
@@ -846,13 +847,17 @@ class KalshiWebSocket:
     async def subscribe_market_lifecycle(
         self, *, tickers: list[str] | None = None, maxsize: int = 1000,
     ) -> AsyncIterator[
-        MarketLifecycleMessage | EventFeeUpdateMessage | MilestoneUpdatedMessage
+        MarketLifecycleMessage
+        | EventFeeUpdateMessage
+        | MilestoneUpdatedMessage
+        | EventFinalizedMessage
     ]:
         """Subscribe to the market_lifecycle_v2 channel.
 
         Yields :class:`MarketLifecycleMessage` for lifecycle events,
-        :class:`EventFeeUpdateMessage` for ``event_fee_update`` frames, and
-        :class:`MilestoneUpdatedMessage` for ``milestone_updated`` frames —
+        :class:`EventFeeUpdateMessage` for ``event_fee_update`` frames,
+        :class:`MilestoneUpdatedMessage` for ``milestone_updated`` frames,
+        and :class:`EventFinalizedMessage` for ``event_finalized`` frames —
         all ride this channel. Discriminate on the ``.type`` field.
         """
         params: dict[str, Any] = {}
