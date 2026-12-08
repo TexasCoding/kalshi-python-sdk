@@ -394,6 +394,33 @@ class TestSubscribeCoverMarketLifecycle:
             assert isinstance(msg, MilestoneUpdatedMessage)
             assert msg.msg.milestone_id == "m1"
 
+    async def test_market_lifecycle_receives_event_finalized(
+        self, fake_ws, test_auth
+    ) -> None:  # type: ignore[no-untyped-def]
+        from kalshi.ws.models.event_finalized import EventFinalizedMessage
+
+        config = KalshiConfig(ws_base_url=fake_ws.url, timeout=5.0)
+        ws = KalshiWebSocket(auth=test_auth, config=config)
+        async with ws.connect() as session:
+            stream = await session.subscribe_market_lifecycle()
+            await fake_ws.send_to_all(
+                {
+                    "type": "event_finalized",
+                    "sid": 1,
+                    "seq": 3,
+                    "sending_ts_ms": 1669149841234,
+                    "msg": {
+                        "event_ticker": "KXBTCD-26MAY2018",
+                        "finalized_ts": 1669149841,
+                    },
+                }
+            )
+            msg = await asyncio.wait_for(stream.__anext__(), timeout=2.0)
+            assert isinstance(msg, EventFinalizedMessage)
+            assert msg.msg.event_ticker == "KXBTCD-26MAY2018"
+            assert msg.msg.finalized_ts == 1669149841
+            assert msg.sending_ts_ms == 1669149841234
+
 
 class TestSubscribeOrderbookDelta:
     async def test_sets_snapshot_flag(self, fake_ws, test_auth) -> None:  # type: ignore[no-untyped-def]

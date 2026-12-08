@@ -850,6 +850,11 @@ WS_CONTRACT_MAP: list[ContractEntry] = [
         notes="New v3.20.0 message (#385); rides the market_lifecycle_v2 channel.",
     ),
     ContractEntry(
+        sdk_model="kalshi.ws.models.event_finalized.EventFinalizedPayload",
+        spec_schema="eventFinalizedPayload",
+        notes="New #601 message; rides the market_lifecycle_v2 channel.",
+    ),
+    ContractEntry(
         sdk_model="kalshi.ws.models.milestone.MilestoneUpdatedPayload",
         spec_schema="milestoneUpdatedPayload",
         notes="New #594 message; rides the market_lifecycle_v2 channel.",

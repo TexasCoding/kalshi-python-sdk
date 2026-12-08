@@ -37,7 +37,7 @@ SDK's perspective on it.
 | `subscribe_ticker` | `ticker` | `ticker` | `TickerMessage` | public |
 | `subscribe_trade` | `trade` | `trade` | `TradeMessage` | public |
 | `subscribe_orderbook_delta` | `orderbook_delta` | `orderbook_snapshot` → `orderbook_delta` | `OrderbookSnapshotMessage` / `OrderbookDeltaMessage` | public |
-| `subscribe_market_lifecycle` | `market_lifecycle_v2` | `market_lifecycle_v2` / `event_fee_update` / `milestone_updated` | `MarketLifecycleMessage` / `EventFeeUpdateMessage` / `MilestoneUpdatedMessage` | public |
+| `subscribe_market_lifecycle` | `market_lifecycle_v2` | `market_lifecycle_v2` / `event_fee_update` / `milestone_updated` / `event_finalized` | `MarketLifecycleMessage` / `EventFeeUpdateMessage` / `MilestoneUpdatedMessage` / `EventFinalizedMessage` | public |
 | `subscribe_multivariate_lifecycle` | `multivariate_market_lifecycle` | `multivariate_market_lifecycle` | `MultivariateLifecycleMessage` | public |
 | `subscribe_cover_market_lifecycle` | `cover_market_lifecycle` | `cover_market_lifecycle` | `CoverMarketLifecycleMessage` | public |
 | `subscribe_fill` | `fill` | `fill` | `FillMessage` | private |
@@ -66,7 +66,7 @@ cover markets.
     also emits `event_fee_update` frames (event-level fee override set or
     cleared), so
     `subscribe_market_lifecycle()` now yields
-    `MarketLifecycleMessage | EventFeeUpdateMessage | MilestoneUpdatedMessage`.
+    `MarketLifecycleMessage | EventFeeUpdateMessage | MilestoneUpdatedMessage | EventFinalizedMessage`.
     **Existing consumers must
     discriminate on `.type` before touching payload fields** — an
     `EventFeeUpdatePayload` has no `market_ticker`, so naive access raises
@@ -78,6 +78,8 @@ cover markets.
             print(msg.msg.event_ticker, msg.msg.fee_type_override)  # None when cleared
         elif msg.type == "milestone_updated":
             print(msg.msg.milestone_id, msg.msg.last_updated_ts_us)
+        elif msg.type == "event_finalized":
+            print(msg.msg.event_ticker, msg.msg.finalized_ts)
         else:  # market_lifecycle_v2
             print(msg.msg.market_ticker, msg.msg.event_type)
     ```
@@ -90,6 +92,10 @@ cover markets.
     cleared). `milestone_updated` (SDK v22.19.0) is a third type on the same
     channel: `MilestoneUpdatedPayload` carries `milestone_id`,
     `last_updated_ts_us`, and a free-form `milestone` dict.
+    `event_finalized` (SDK v22.21.0) is a fourth type: emitted once every
+    market in an event has settled. `EventFinalizedPayload` carries
+    `event_ticker` and `finalized_ts` (unix seconds, equal to the last
+    market's `settled_ts`).
 
 ## Cover market lifecycle
 

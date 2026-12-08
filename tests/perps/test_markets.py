@@ -285,6 +285,40 @@ class TestList:
         perps_client.markets.list(status="active")
         assert route.calls[0].request.url.params["status"] == "active"
 
+    @respx.mock
+    def test_tickers_omitted_when_unset(self, perps_client: PerpsClient) -> None:
+        route = respx.get(f"{BASE}/margin/markets").mock(
+            return_value=httpx.Response(200, json={"markets": []})
+        )
+        perps_client.markets.list()
+        assert "tickers" not in route.calls[0].request.url.params
+
+    @respx.mock
+    def test_tickers_comma_joined(self, perps_client: PerpsClient) -> None:
+        route = respx.get(f"{BASE}/margin/markets").mock(
+            return_value=httpx.Response(200, json={"markets": []})
+        )
+        perps_client.markets.list(tickers=["BTC-PERP", "ETH-PERP"])
+        url = str(route.calls[0].request.url)
+        assert "tickers=BTC-PERP%2CETH-PERP" in url or "tickers=BTC-PERP,ETH-PERP" in url
+        assert url.count("tickers=") == 1
+
+    @respx.mock
+    def test_tickers_empty_list_drops_param(self, perps_client: PerpsClient) -> None:
+        route = respx.get(f"{BASE}/margin/markets").mock(
+            return_value=httpx.Response(200, json={"markets": []})
+        )
+        perps_client.markets.list(tickers=[])
+        assert "tickers" not in route.calls[0].request.url.params
+
+    def test_tickers_empty_element_raises(self, perps_client: PerpsClient) -> None:
+        with pytest.raises(ValueError, match="tickers\\[0\\] is empty"):
+            perps_client.markets.list(tickers=[""])
+
+    def test_tickers_embedded_comma_raises(self, perps_client: PerpsClient) -> None:
+        with pytest.raises(ValueError, match="contains a comma"):
+            perps_client.markets.list(tickers=["BTC,PERP"])
+
     def test_finalized_status_parses(self) -> None:
         m = MarginMarket.model_validate(_market_dict(status="finalized"))
         assert m.status == "finalized"
@@ -382,6 +416,37 @@ class TestList:
         )
         markets = await async_perps_client.markets.list()
         assert markets[0].ticker == "SOL-PERP"
+        await async_perps_client.close()
+
+    @respx.mock
+    async def test_async_tickers_comma_joined(
+        self, async_perps_client: AsyncPerpsClient
+    ) -> None:
+        route = respx.get(f"{BASE}/margin/markets").mock(
+            return_value=httpx.Response(200, json={"markets": []})
+        )
+        await async_perps_client.markets.list(tickers=["BTC-PERP", "ETH-PERP"])
+        url = str(route.calls[0].request.url)
+        assert "tickers=BTC-PERP%2CETH-PERP" in url or "tickers=BTC-PERP,ETH-PERP" in url
+        assert url.count("tickers=") == 1
+        await async_perps_client.close()
+
+    @respx.mock
+    async def test_async_tickers_omitted_when_unset(
+        self, async_perps_client: AsyncPerpsClient
+    ) -> None:
+        route = respx.get(f"{BASE}/margin/markets").mock(
+            return_value=httpx.Response(200, json={"markets": []})
+        )
+        await async_perps_client.markets.list()
+        assert "tickers" not in route.calls[0].request.url.params
+        await async_perps_client.close()
+
+    async def test_async_tickers_empty_element_raises(
+        self, async_perps_client: AsyncPerpsClient
+    ) -> None:
+        with pytest.raises(ValueError, match="tickers\\[0\\] is empty"):
+            await async_perps_client.markets.list(tickers=[""])
         await async_perps_client.close()
 
 

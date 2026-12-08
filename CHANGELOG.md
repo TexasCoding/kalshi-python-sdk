@@ -2,6 +2,34 @@
 
 All notable changes to kalshi-sdk will be documented in this file.
 
+## 22.21.0 — 2026-12-08
+
+Reconciles nightly spec drift (#601). Additive only. No breaking changes.
+Synced OpenAPI 3.39.0 (147 operations) / AsyncAPI / perps specs.
+
+### Added
+
+- Perps **`markets.list(*, tickers=)`** (sync + async) — optional
+  comma-separated ticker filter on `GET /margin/markets`. Non-margin
+  tickers are ignored. Omit to list all.
+- WebSocket **`event_finalized`** message on the existing
+  `market_lifecycle_v2` channel (`EventFinalizedMessage` /
+  `EventFinalizedPayload`). Emitted once every market in an event has
+  settled. `subscribe_market_lifecycle()` now also yields
+  `EventFinalizedMessage`. Payload: `event_ticker`, `finalized_ts`
+  (unix seconds). (Closes #601).
+
+### Changed
+
+- Perps FCM position-transfer `count` docstring: markets with
+  `fractional_trading_enabled` accept 0.01 increments; other markets
+  still require whole contracts. SDK already accepted fractional
+  `FixedPointCount` values.
+
+### Docs
+
+- Perps markets `tickers` filter; `event_finalized` on market lifecycle.
+
 ## 22.20.0 — 2026-12-06
 
 Reconciles nightly spec drift (#597). Additive only. No breaking changes.

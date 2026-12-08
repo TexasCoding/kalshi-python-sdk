@@ -59,7 +59,7 @@ async with AsyncPerpsClient.from_env(demo=True) as perps:
 | Attribute | Endpoints |
 |---|---|
 | `exchange` | `status()`, `enabled()` (per-member access gate), `risk_parameters()` |
-| `markets` | `list()`, `get()`, `orderbook()`, `bulk_orderbooks(*, tickers)`, `candlesticks()`, `schedules(*, tickers)` |
+| `markets` | `list(*, status, tickers)`, `get()`, `orderbook()`, `bulk_orderbooks(*, tickers)`, `candlesticks()`, `schedules(*, tickers)` |
 | `orders` | `create()`, `get()`, `list()` / `list_all()`, `cancel()`, `cancel_all()`, `decrease()`, `amend()` |
 | `order_groups` | `list()`, `get()`, `create()`, `delete()`, `reset()`, `trigger()`, `update_limit()` |
 | `portfolio` | `positions()`, `fills()` / `fills_all()`, `trades()` / `trades_all()`, cross/isolated exit triggers |
@@ -67,6 +67,11 @@ async with AsyncPerpsClient.from_env(demo=True) as perps:
 | `funding` | `rate_estimate()`, `historical_rates()`, `premium_index()`, `history()` |
 | `transfers` | `transfer_instance()` (Predictions ↔ Perps; not available to FCM members or self-clearing members), `create_subaccount()`, `transfer_subaccount()` |
 | `fcm` | `create_subtrader(subtrader_suffix=..., require_category_cap=...)`; `risk_controls` / `update_risk_controls` / `delete_risk_controls`; `update_notional_risk_limit` / `delete_notional_risk_limit`; `get_im_cap` / `update_im_cap` / `delete_im_cap`; `transfer_position(...)` |
+
+`markets.list(*, status=, tickers=)` is non-paginated (`GET /margin/markets`).
+`tickers` is an optional comma-separated filter (list or pre-joined string);
+non-margin tickers are ignored. Omit `tickers` (or pass `None` / `[]`) to
+list every margin market.
 
 `markets.bulk_orderbooks(*, tickers)` fetches up to 100 margin orderbooks
 in one call (`GET /margin/markets/orderbooks`). `tickers` is required
