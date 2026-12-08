@@ -134,14 +134,17 @@ class PerpsMarketsResource(SyncResource):
         self,
         *,
         status: MarginMarketStatusLiteral | None = None,
+        tickers: builtins.list[str] | str | None = None,
         extra_headers: dict[str, str] | None = None,
     ) -> builtins.list[MarginMarket]:
         """List margin markets.
 
         Non-paginated: ``GetMarginMarketsResponse`` has no cursor, so there is
         no ``list_all()`` here (unlike :class:`kalshi.resources.markets.MarketsResource`).
+        ``tickers`` is an optional comma-separated filter (style: form,
+        explode: false). Tickers that are not margin markets are ignored.
         """
-        params = _params(status=status)
+        params = _params(status=status, tickers=_join_tickers(tickers))
         data = self._get("/margin/markets", params=params, extra_headers=extra_headers)
         return GetMarginMarketsResponse.model_validate(data).markets
 
@@ -237,14 +240,17 @@ class AsyncPerpsMarketsResource(AsyncResource):
         self,
         *,
         status: MarginMarketStatusLiteral | None = None,
+        tickers: builtins.list[str] | str | None = None,
         extra_headers: dict[str, str] | None = None,
     ) -> builtins.list[MarginMarket]:
         """List margin markets.
 
         Non-paginated: ``GetMarginMarketsResponse`` has no cursor, so there is
         no ``list_all()`` here (unlike :class:`kalshi.resources.markets.MarketsResource`).
+        ``tickers`` is an optional comma-separated filter (style: form,
+        explode: false). Tickers that are not margin markets are ignored.
         """
-        params = _params(status=status)
+        params = _params(status=status, tickers=_join_tickers(tickers))
         data = await self._get("/margin/markets", params=params, extra_headers=extra_headers)
         return GetMarginMarketsResponse.model_validate(data).markets
 
