@@ -2291,6 +2291,14 @@ PERPS_EXCLUSIONS: dict[tuple[str, str], Exclusion] = {
         ),
         kind="server_omits_despite_required",
     ),
+    ("kalshi.perps.models.markets.MarginMarket", "reporting_contract_size"): Exclusion(
+        reason=(
+            "spec adds reporting_contract_size as required (2026-12-10); the SDK "
+            "keeps it optional (None when absent) so older payloads that omit it "
+            "still validate and the change ships as a minor release (22.22.0)."
+        ),
+        kind="server_omits_despite_required",
+    ),
     ("kalshi.perps.models.portfolio.MarginPosition", "subaccount_type"): Exclusion(
         reason=(
             "spec 3.35.0 adds subaccount_type as required; the SDK keeps it "

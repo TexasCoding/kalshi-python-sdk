@@ -259,8 +259,9 @@ for w in client.portfolio.withdrawals_all():
 `Deposit` and `Withdrawal` are structurally identical: `id`, `status`
 (`PaymentStatusLiteral`: `"pending"` / `"applied"` / `"failed"` /
 `"returned"`), `type` (`PaymentTypeLiteral`: `"ach"` / `"wire"` /
-`"crypto"` / `"debit"` / `"apm"`), `amount_cents` (int), `fee_cents`
-(int), `created_ts` (int Unix seconds), and `finalized_ts: int | None`
+`"crypto"` / `"debit"` / `"apm"` / `"bank_transfer"` /
+`"cash_voucher"`), `amount_cents` (int), `fee_cents` (int),
+`created_ts` (int Unix seconds), and `finalized_ts: int | None`
 which is `None` until the transfer settles.
 
 Both `*_all` variants accept `max_pages=N` to bound iteration.

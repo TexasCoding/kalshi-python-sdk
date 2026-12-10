@@ -162,8 +162,15 @@ inline enums (Deposit.status, Withdrawal.status); the SDK shares one alias
 since the values are identical.
 """
 
-PaymentTypeLiteral = Literal["ach", "wire", "crypto", "debit", "apm"]
-"""Payment method used for a deposit/withdrawal."""
+PaymentTypeLiteral = Literal[
+    "ach", "wire", "crypto", "debit", "apm", "bank_transfer", "cash_voucher"
+]
+"""Payment method used for a deposit/withdrawal.
+
+Spec defines two nearly-identical inline enums (Deposit.type, Withdrawal.type);
+the SDK shares one alias. ``bank_transfer`` is on both; ``cash_voucher`` is
+deposit-only in the spec. Response-only — the SDK does not send these.
+"""
 
 
 class Deposit(BaseModel):

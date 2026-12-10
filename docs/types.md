@@ -120,7 +120,7 @@ Every enum-like kwarg uses a `Literal` alias so your IDE auto-completes and
 | `IncentiveProgramTypeLiteral` | `"all"`, `"liquidity"`, `"volume"` |
 | `UserFilterLiteral` | `"self"` (server-side shorthand for the caller's user-id; see [Communications](resources/communications.md#filtering-shortcuts-v210)) |
 | `PaymentStatusLiteral` | `"pending"`, `"applied"`, `"failed"`, `"returned"` — used on `Deposit.status` and `Withdrawal.status` |
-| `PaymentTypeLiteral` | `"ach"`, `"wire"`, `"crypto"`, `"debit"`, `"apm"` — used on `Deposit.type` and `Withdrawal.type` |
+| `PaymentTypeLiteral` | `"ach"`, `"wire"`, `"crypto"`, `"debit"`, `"apm"`, `"bank_transfer"`, `"cash_voucher"` — used on `Deposit.type` and `Withdrawal.type` |
 
 !!! tip "Markets pause; events don't"
     `MarketStatusLiteral` has a `"paused"` value that `EventStatusLiteral`

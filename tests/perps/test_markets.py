@@ -191,6 +191,23 @@ class TestList:
         m = MarginMarket.model_validate(_market_dict(underlying_ticker="AAPL"))
         assert m.underlying_ticker == "AAPL"
 
+    def test_reporting_contract_size_omitted(self) -> None:
+        m = MarginMarket.model_validate(_market_dict())
+        assert m.reporting_contract_size is None
+
+    def test_reporting_contract_size_parses(self) -> None:
+        m = MarginMarket.model_validate(_market_dict(reporting_contract_size="1.000000"))
+        assert m.reporting_contract_size == Decimal("1.000000")
+        assert isinstance(m.reporting_contract_size, Decimal)
+
+    def test_reporting_contract_size_preserves_fractional(self) -> None:
+        m = MarginMarket.model_validate(_market_dict(reporting_contract_size="0.010000"))
+        assert m.reporting_contract_size == Decimal("0.010000")
+
+    def test_reporting_contract_size_rejects_non_numeric(self) -> None:
+        with pytest.raises(TypeError, match="Cannot convert list to Decimal"):
+            MarginMarket.model_validate(_market_dict(reporting_contract_size=["1.000000"]))
+
     def test_expiration_ts_and_taker_volumes_parse(self) -> None:
         m = MarginMarket.model_validate(
             _market_dict(

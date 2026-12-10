@@ -2,6 +2,31 @@
 
 All notable changes to kalshi-sdk will be documented in this file.
 
+## 22.22.0 — 2026-12-10
+
+Reconciles nightly spec drift (#603). Additive only. No breaking changes.
+Synced OpenAPI 3.40.0 (147 operations) / AsyncAPI / perps specs.
+
+### Added
+
+- Perps **`MarginMarket.reporting_contract_size`** (`DollarDecimal | None`;
+  spec-required, optional in the SDK so older payloads still parse). Same
+  units and 6-decimal fixed-point as `contract_size`.
+- Core **`PaymentTypeLiteral`** values `"bank_transfer"` and `"cash_voucher"`
+  on `Deposit.type` / `Withdrawal.type`. (Closes #603).
+
+### Changed
+
+- Core OpenAPI 3.39.0 → 3.40.0. AsyncAPI command payloads no longer list
+  `id` as required; the SDK still sends `id`. Spec deprecation markers on
+  `GetEventResponse.markets` and MultivariateEventCollection fields are
+  spec-only (no SDK warnings).
+
+### Docs
+
+- `MarginMarket.reporting_contract_size`; `PaymentTypeLiteral`
+  `bank_transfer` / `cash_voucher`; spec version 3.40.0.
+
 ## 22.21.0 — 2026-12-08
 
 Reconciles nightly spec drift (#601). Additive only. No breaking changes.
