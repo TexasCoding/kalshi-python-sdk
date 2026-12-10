@@ -94,6 +94,11 @@ class MarginMarket(BaseModel):
     # Prices are per contract, and track the underlying asset's price x
     # ``underlying_multiplier`` x ``contract_size``.
     contract_size: DollarDecimal
+    # Spec marks it required; the SDK keeps it optional so older payloads
+    # still validate (added 2026-12-10, older payloads omit it). Size of
+    # the contract in the market's filed product specification, in the
+    # same units as ``contract_size``, as a 6-decimal fixed-point number.
+    reporting_contract_size: DollarDecimal | None = None
     # How many of the underlying asset make up one underlying unit
     # (6-decimal fixed-point string). e.g. ``1000.000000`` when the unit is
     # a thousand of the asset.

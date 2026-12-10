@@ -227,6 +227,10 @@ perps.portfolio.cancel_cross_exit_trigger("BTC-PERP", trig.id)
   underlying units; `underlying_multiplier` is how many of the underlying
   asset make up one underlying unit. Prices are per contract and track the
   underlying × `underlying_multiplier` × `contract_size`.
+  `MarginMarket.reporting_contract_size` (`DollarDecimal | None`;
+  spec-required, `None` if absent) is the size of the contract in the
+  market's filed product specification, in the same units as
+  `contract_size`.
   `MarginMarket.funding_deadband` / `funding_cap`
   (`MultiplierDecimal`) and `funding_limit_unit` (`"percentage"` /
   `"dollar"`) are required; they are the funding limits configured at
