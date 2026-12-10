@@ -20,7 +20,14 @@ from kalshi.models.order_groups import (
     OrderGroup,
 )
 from kalshi.models.orders import Fill, Order
-from kalshi.models.portfolio import Balance, MarketPosition, Settlement, TotalRestingOrderValue
+from kalshi.models.portfolio import (
+    Balance,
+    Deposit,
+    MarketPosition,
+    Settlement,
+    TotalRestingOrderValue,
+    Withdrawal,
+)
 from kalshi.types import to_decimal
 from tests._model_fixtures import (
     candlestick_dict,
@@ -608,6 +615,49 @@ class TestTotalRestingOrderValueDollars:
         )
         assert t.total_resting_order_value == 12345
         assert t.total_resting_order_value_dollars is None
+
+
+_DEPOSIT = {
+    "id": "dep_1",
+    "status": "applied",
+    "type": "ach",
+    "amount_cents": 10000,
+    "fee_cents": 0,
+    "created_ts": 1700000000,
+    "finalized_ts": 1700001000,
+}
+
+_WITHDRAWAL = {
+    "id": "wd_1",
+    "status": "pending",
+    "type": "wire",
+    "amount_cents": 5000,
+    "fee_cents": 25,
+    "created_ts": 1700000000,
+    "finalized_ts": None,
+}
+
+
+class TestPaymentTypeLiteral:
+    """OpenAPI 3.40.0 (#603): Deposit.type / Withdrawal.type gain new values."""
+
+    def test_deposit_bank_transfer(self) -> None:
+        d = Deposit.model_validate({**_DEPOSIT, "type": "bank_transfer"})
+        assert d.type == "bank_transfer"
+
+    def test_deposit_cash_voucher(self) -> None:
+        d = Deposit.model_validate({**_DEPOSIT, "type": "cash_voucher"})
+        assert d.type == "cash_voucher"
+
+    def test_withdrawal_bank_transfer(self) -> None:
+        w = Withdrawal.model_validate({**_WITHDRAWAL, "type": "bank_transfer"})
+        assert w.type == "bank_transfer"
+
+    def test_rejects_unknown_type(self) -> None:
+        with pytest.raises(ValidationError):
+            Deposit.model_validate({**_DEPOSIT, "type": "paypal"})
+        with pytest.raises(ValidationError):
+            Withdrawal.model_validate({**_WITHDRAWAL, "type": "paypal"})
 
 
 class TestTradeV3180Fields:
