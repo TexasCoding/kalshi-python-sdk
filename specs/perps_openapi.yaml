@@ -665,6 +665,8 @@ paths:
       summary: Get Orders
       description: |
         Endpoint for listing margin orders with optional filtering.
+        The `status` filter is deprecated, and the orders returned carry no `status` field.
+        With an API key that is not restricted to a subaccount, `subaccount` accepts, besides `0` and `1`-`63`, a market's isolated subaccount number (`64`-`4095`), which lists the orders of the isolated or managed isolated position at that number; such a key gets HTTP 400 for larger numbers. A key restricted to a subaccount gets HTTP 403 for any number other than its own.
         Resource-bound MCP OAuth tokens may read the owner's orders with read::mcp_portfolio.
       tags:
         - orders
@@ -731,7 +733,7 @@ paths:
     delete:
       operationId: CancelAllMarginOrders
       summary: Cancel All Orders
-      description: Cancels all resting margin orders for the authenticated Direct member. If `subaccount` is omitted, matching orders may come from any subaccount. If it is provided, only orders for that subaccount are eligible. Newly placed orders may also be cancelled during the minute after the request.
+      description: Cancels all resting margin orders for the authenticated Direct member. If `subaccount` is omitted, matching orders may come from any subaccount, unless the API key is restricted to a subaccount, in which case only that subaccount's orders are eligible. If it is provided, only orders for that subaccount are eligible. Unlike Get Orders, this operation accepts only `0`-`63`, and an unrestricted API key that passes any other number gets HTTP 400. The request repeats its cancellation pass until a pass finds nothing left to cancel or it reaches a fixed limit on passes, so orders placed while it is in progress may also be cancelled. A `204` does not prove that no orders are resting, because if the final pass still cancelled orders, or orders were placed after it, some can remain. List your resting orders afterwards if you need to be sure.
       x-mint:
         content: |
           <Note>
@@ -747,9 +749,13 @@ paths:
           kalshiAccessTimestamp: []
       responses:
         '204':
-          description: All matching resting margin orders were cancelled
+          description: The cancellation passes completed without error. See the endpoint description for when orders can still be resting.
+        '400':
+          $ref: '#/components/responses/BadRequestError'
         '401':
           $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
         '429':
           $ref: '#/components/responses/RateLimitError'
         '500':
@@ -802,10 +808,16 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CancelMarginOrderResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
         '401':
           $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
         '404':
           $ref: '#/components/responses/NotFoundError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
         '500':
           $ref: '#/components/responses/InternalServerError'
 
@@ -840,8 +852,12 @@ paths:
           $ref: '#/components/responses/BadRequestError'
         '401':
           $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
         '404':
           $ref: '#/components/responses/NotFoundError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
         '500':
           $ref: '#/components/responses/InternalServerError'
 
@@ -1088,7 +1104,7 @@ paths:
     get:
       operationId: GetMarginMarketCandlesticks
       summary: Get Market Candlesticks
-      description: Endpoint for fetching candlestick data for a margin market.
+      description: Endpoint for fetching candlestick data for a margin market. One request can span at most 5,000 periods. If the minutes between `start_ts` and `end_ts` divided by `period_interval` exceed 5,000, the request is rejected with 400 `bad_request`. `start_ts` and `end_ts` must be in seconds; millisecond values are rejected with 400 `bad_request`. A ticker that is not a margin market returns 200 with an empty `candlesticks` array.
       tags:
         - market
       parameters:
@@ -1191,14 +1207,14 @@ paths:
           schema:
             type: integer
             format: int64
-          description: Filter fills after this Unix timestamp
+          description: Return fills executed at or after this Unix timestamp, in seconds. A millisecond value is rejected with 400.
         - name: max_ts
           in: query
           required: false
           schema:
             type: integer
             format: int64
-          description: Filter fills before this Unix timestamp
+          description: Return fills executed before this Unix timestamp, in seconds. A millisecond value is rejected with 400.
       responses:
         '200':
           description: Fills retrieved successfully
@@ -1294,14 +1310,14 @@ paths:
           schema:
             type: integer
             format: int64
-          description: Filter trades after this Unix timestamp
+          description: Return trades executed at or after this Unix timestamp, in seconds. A millisecond value is rejected with 400.
         - name: max_ts
           in: query
           required: false
           schema:
             type: integer
             format: int64
-          description: Filter trades before this Unix timestamp
+          description: Return trades executed before this Unix timestamp, in seconds. A millisecond value is rejected with 400.
         - $ref: '#/components/parameters/IsBlockTradeQuery'
       responses:
         '200':
@@ -1347,6 +1363,7 @@ paths:
         Direct members and FCM members may read their own account's limits. For an FCM member the
         account-level limit covers the whole omnibus account: exposure across all client accounts
         is aggregated against it.
+        The per-market limit map omits finalized markets and includes temporarily inactive markets with a limit.
       tags:
         - risk
       security:
@@ -1372,7 +1389,7 @@ paths:
       operationId: GetMarginBalance
       summary: Get Balance
       description: |
-        Endpoint for retrieving the balance breakdown for the authenticated direct margin user. Returns cash balance (aggregate and per-subaccount), position value, total balance, and maintenance margin requirement.
+        Endpoint for retrieving the balance breakdown for the authenticated user. Open to direct members and FCM members; a user who is not enabled for margin trading gets 403. Returns the account-wide settled funds and, for each subaccount, position value, account equity, maintenance and initial margin requirements, margin locked by resting orders, and available balance.
         Subaccount-restricted API keys read only their locked subaccount's balance, and the response omits the account-wide `settled_funds` total.
         Resource-bound MCP OAuth tokens may read the owner's balance with read::mcp_portfolio.
       x-mint:
@@ -1598,6 +1615,10 @@ paths:
         Returns the estimated funding rate for the current, in-progress funding period. The value is a time-weighted average of the premium index computed over `[last_funding_time, now)`, so it continues to move as new data accumulates through the window and is only finalized at `next_funding_time`.
 
         Funding measures the premium over clock-aligned bars of one second or longer, depending on the market. The returned `premium_index` is the premium of the final bar evaluated by this estimate, captured from the same calculation inputs. Its observation timestamp can lag the computation time when input feeds are delayed. It is omitted when that bar has no available premium. The estimate remains provisional until funding is finalized.
+
+        `market_ticker`, `computed_time`, `funding_rate` and `mark_price` are omitted when no estimate is available for the market.
+
+        A `ticker` that is not a margin market returns `200` with none of the estimate fields and `next_funding_time` set to the placeholder `0001-01-01T00:00:00Z`, not `404`. A margin market that has no funding data yet returns the same response, so the placeholder means only that no funding time is available and does not identify an unknown ticker. Use Get Market, which returns `404` for an unknown ticker, to check that a ticker is a margin market.
       tags:
         - funding
       parameters:
@@ -1675,7 +1696,7 @@ paths:
     post:
       operationId: IntraExchangeInstanceTransfer
       summary: Intra Account Transfer
-      description: "Endpoint for transferring funds between your Predictions and Perps accounts. It is not available to FCM members or self-clearing members. Transfers out of the margin balance are refused with HTTP 403 and error code `permission_denied` (details: `margin withdrawals are temporarily disabled during settlement and funding`) from shortly before each scheduled settlement or funding run until that run has been processed, and while a cash corporate action is being processed. The details text is the same in each case. Retry with a backoff until the transfer is accepted."
+      description: "Endpoint for transferring funds between your Predictions and Perps accounts. It is not available to FCM members or self-clearing members. Transfers out of the margin balance are refused with HTTP 403 and error code `permission_denied` (details: `margin withdrawals are temporarily disabled during settlement and funding`) from shortly before each scheduled settlement or funding run until that run has been processed, and around a cash corporate action: from shortly before its scheduled execution time, including while it is still awaiting approval, until it has been processed and the obligations it creates are no longer outstanding. The details text is the same in each case. Retry with a backoff until the transfer is accepted."
       tags:
         - portfolio
       security:
@@ -1710,7 +1731,7 @@ paths:
     post:
       operationId: CreateMarginSubaccount
       summary: Create Subaccount
-      description: 'Creates a new subaccount for the authenticated user in the margin exchange. Subaccounts are numbered sequentially starting from 1. Maximum 63 numbered subaccounts per user (64 including the primary account).'
+      description: 'Creates a new subaccount for the authenticated user in the margin exchange. This endpoint is available on the Advanced API tier and above; on the Basic tier it returns 403 with code `subaccount_creation_requires_advanced_api_usage_level`. The demo environment does not enforce the tier requirement. Subaccounts are numbered sequentially starting from 1. Maximum 63 numbered subaccounts per user (64 including the primary account).'
       tags:
         - portfolio
       security:
@@ -1737,7 +1758,7 @@ paths:
     post:
       operationId: ApplyMarginSubaccountTransfer
       summary: Transfer Between Subaccounts
-      description: 'Transfers funds between the authenticated user''s margin subaccounts. Use 0 for the primary account, or 1-63 for numbered subaccounts. Transfers are refused with HTTP 403 and error code `permission_denied` (details: `margin withdrawals are temporarily disabled during settlement and funding`) from shortly before each scheduled settlement or funding run until that run has been processed, and while a cash corporate action is being processed. The details text is the same in each case. Retry with a backoff until the transfer is accepted.'
+      description: 'Transfers funds between the authenticated user''s margin subaccounts. Use 0 for the primary account, or 1-63 for numbered subaccounts. Not available to self-clearing members. Transfers are refused with HTTP 403 and error code `permission_denied` (details: `margin withdrawals are temporarily disabled during settlement and funding`) from shortly before each scheduled settlement or funding run until that run has been processed, and around a cash corporate action: from shortly before its scheduled execution time, including while it is still awaiting approval, until it has been processed and the obligations it creates are no longer outstanding. The details text is the same in each case. Retry with a backoff until the transfer is accepted, unless you are a self-clearing member: those requests get this 403 during the same periods and 400 at any other time.'
       tags:
         - portfolio
       security:
@@ -1761,14 +1782,20 @@ paths:
           $ref: '#/components/responses/BadRequestError'
         '401':
           $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
         '500':
           $ref: '#/components/responses/InternalServerError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableError'
 
   /margin/order_groups:
     get:
       operationId: GetMarginOrderGroups
       summary: Get Order Groups
-      description: 'Retrieves all order groups for the authenticated user on the margin exchange.'
+      description: 'Retrieves all order groups for the authenticated user on the margin exchange. With an API key that is not restricted to a subaccount, `subaccount` also accepts an isolated subaccount number (`64`-`4095`). Unlike Get Orders, it then returns only the order groups held under that subaccount number itself, not those of a managed isolated position that shares the number.'
       tags:
         - order-groups
       security:
@@ -1788,6 +1815,10 @@ paths:
           $ref: '#/components/responses/BadRequestError'
         '401':
           $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
         '500':
           $ref: '#/components/responses/InternalServerError'
 
@@ -1795,7 +1826,7 @@ paths:
     post:
       operationId: CreateMarginOrderGroup
       summary: Create Order Group
-      description: 'Creates a new order group on the margin exchange with a contracts limit measured over a rolling window. When the limit is hit, all orders in the group are cancelled and no new orders can be placed until reset.'
+      description: 'Creates a new order group on the margin exchange with a contracts limit measured over a rolling 3-second window. When the contracts matched in the window exceed the limit, the group is triggered: all orders in the group are cancelled and no new orders can be placed in it until it is reset.'
       tags:
         - order-groups
       security:
@@ -1819,6 +1850,10 @@ paths:
           $ref: '#/components/responses/BadRequestError'
         '401':
           $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
         '500':
           $ref: '#/components/responses/InternalServerError'
 
@@ -1826,7 +1861,7 @@ paths:
     get:
       operationId: GetMarginOrderGroup
       summary: Get Order Group
-      description: 'Retrieves details for a single order group on the margin exchange including all order IDs and auto-cancel status.'
+      description: 'Retrieves details for a single order group on the margin exchange including the IDs of its resting orders and auto-cancel status. With an API key that is not restricted to a subaccount, `subaccount` also accepts an isolated subaccount number (`64`-`4095`). Unlike Get Orders, it then matches only an order group held under that subaccount number itself, not one of a managed isolated position that shares the number.'
       tags:
         - order-groups
       security:
@@ -1843,10 +1878,16 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/GetOrderGroupResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
         '401':
           $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
         '404':
           $ref: '#/components/responses/NotFoundError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
         '500':
           $ref: '#/components/responses/InternalServerError'
     delete:
@@ -1869,10 +1910,16 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EmptyResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
         '401':
           $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
         '404':
           $ref: '#/components/responses/NotFoundError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
         '500':
           $ref: '#/components/responses/InternalServerError'
 
@@ -1880,7 +1927,7 @@ paths:
     put:
       operationId: ResetMarginOrderGroup
       summary: Reset Order Group
-      description: 'Resets the order group matched contracts counter to zero on the margin exchange, allowing new orders to be placed again after the limit was hit.'
+      description: 'Resets the order group matched contracts counter to zero on the margin exchange, allowing new orders to be placed again after the limit was exceeded.'
       tags:
         - order-groups
       security:
@@ -1903,10 +1950,16 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EmptyResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
         '401':
           $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
         '404':
           $ref: '#/components/responses/NotFoundError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
         '500':
           $ref: '#/components/responses/InternalServerError'
 
@@ -1937,10 +1990,16 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EmptyResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
         '401':
           $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
         '404':
           $ref: '#/components/responses/NotFoundError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
         '500':
           $ref: '#/components/responses/InternalServerError'
 
@@ -2015,6 +2074,8 @@ paths:
           $ref: '#/components/responses/UnauthorizedError'
         '403':
           $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
         '429':
           $ref: '#/components/responses/RateLimitError'
         '500':
@@ -2043,6 +2104,8 @@ paths:
           $ref: '#/components/responses/UnauthorizedError'
         '403':
           $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
         '429':
           $ref: '#/components/responses/RateLimitError'
         '500':
@@ -2124,6 +2187,8 @@ paths:
           $ref: '#/components/responses/UnauthorizedError'
         '403':
           $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
         '429':
           $ref: '#/components/responses/RateLimitError'
         '500':
@@ -2154,6 +2219,8 @@ paths:
           $ref: '#/components/responses/UnauthorizedError'
         '403':
           $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
         '429':
           $ref: '#/components/responses/RateLimitError'
         '500':
@@ -2265,8 +2332,12 @@ paths:
           $ref: '#/components/responses/BadRequestError'
         '401':
           $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
         '404':
           $ref: '#/components/responses/NotFoundError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
         '500':
           $ref: '#/components/responses/InternalServerError'
 
@@ -2275,7 +2346,7 @@ components:
     kalshiOauthAccessToken:
       type: http
       scheme: bearer
-      description: User OAuth access token with read::compliance_partner, issued to an explicitly authorized partner. Accepted only on margin fills and margin positions in this lane; generic read and partner client-credentials tokens do not grant access.
+      description: User OAuth access token. A token a user grants to a connected app is accepted with read::portfolio on margin balance, positions, orders (the list and a single order), fills, funding history, corporate action payment history and risk, and with write::trade on creating, amending, decreasing and canceling a single margin order. A token with read::compliance_partner, issued to an explicitly authorized partner, is accepted only on margin fills and margin positions in this lane. A resource-bound MCP token with read::mcp_portfolio is accepted on margin balance, positions, orders, fills and risk. Generic read and partner client-credentials tokens do not grant access.
     kalshiAccessKey:
       type: apiKey
       in: header
@@ -2324,6 +2395,12 @@ components:
             $ref: '#/components/schemas/ErrorResponse'
     RateLimitError:
       description: 'Rate limit exceeded. The default cost is 10 tokens per request. Use GET /trade-api/v2/account/endpoint_costs to list non-default endpoint costs.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ServiceUnavailableError:
+      description: Service temporarily unavailable
       content:
         application/json:
           schema:
@@ -2405,14 +2482,14 @@ components:
           type: integer
           format: int64
           minimum: 1
-          description: Specifies the maximum number of contracts that can be matched within this group over a rolling 15-second window. Whole contracts only. Provide contracts_limit or contracts_limit_fp; if both provided they must match.
+          description: Specifies the contracts limit for this group over a rolling window. The group triggers when the contracts matched in the window exceed this number. Whole contracts only. Provide contracts_limit or contracts_limit_fp; if both provided they must match.
           x-go-type-skip-optional-pointer: true
           x-oapi-codegen-extra-tags:
             validate: omitempty,gte=1
         contracts_limit_fp:
           $ref: '#/components/schemas/FixedPointCount'
           nullable: true
-          description: String representation of the maximum number of contracts that can be matched within this group over a rolling 15-second window. Provide contracts_limit or contracts_limit_fp; if both provided they must match.
+          description: String representation of the contracts limit for this group over a rolling window. The group triggers when the contracts matched in the window exceed this number. Must be a whole number of contracts (e.g. "100.00"). Provide contracts_limit or contracts_limit_fp; if both provided they must match.
         exchange_index:
           allOf:
             - $ref: '#/components/schemas/ExchangeIndex'
@@ -2703,7 +2780,7 @@ components:
           $ref: '#/components/schemas/ExchangeInstance'
         level:
           type: string
-          description: API usage level this grant confers (e.g. premier, paragon, prime).
+          description: API usage level this grant confers (for example, advanced, expert, premier, paragon, prime, or prestige).
         expires_ts:
           type: integer
           format: int64
@@ -2711,7 +2788,7 @@ components:
           description: Unix timestamp (seconds) when the grant expires. Absent for permanent grants.
         source:
           type: string
-          description: 'How the grant was created: "volume" (earned from trading volume) or "manual" (assigned by Kalshi).'
+          description: 'How the grant was created: "volume" (earned from trading volume) or "manual" (assigned by Kalshi, or created by the Predictions Upgrade Account API Usage Level endpoint).'
     FixedPointCount:
       type: string
       description: Fixed-point contract count string (2 decimals, e.g., "10.00"; referred to as "fp" in field names). Requests accept 0-2 decimal places (e.g., "10", "10.0", "10.00"); responses always emit 2 decimals. A market whose `fractional_trading_enabled` is false trades whole contracts only. There, an order for a fractional count (e.g., "2.50") is rejected with HTTP 400 and error code `invalid_order_size`, and an amend or decrease that would leave a fractional count is rejected with HTTP 400 and error code `invalid_amend_quantity_for_order`.
@@ -2799,8 +2876,9 @@ components:
           x-oapi-codegen-extra-tags:
             validate: "omitempty,max=64"
           description: >-
-            Your own identifier, required on a `count` or `anchor_order_id` create because those
-            append a trigger rather than replace one; rejected on every other write. Replaying a
+            Your own identifier, required on a bracket create with `count` or `anchor_order_id`
+            because those append a trigger rather than replace one; rejected on every other write,
+            including a trailing stop with `count`. Replaying a
             key returns the trigger the first request made, in whatever state it has since
             reached. Keys are single-use per account and belong to the position they created on:
             reusing one returns the original even once it is `canceled`, and presenting it for
@@ -2946,7 +3024,7 @@ components:
     # Common schemas
     FixedPointDollars:
       type: string
-      description: Fixed-point US dollar string. Most request fields accept 2-4 decimal places (e.g., "0.56", "0.5600"); responses emit up to 6. Valid quote intervals for a given market are constrained by that market's price level structure.
+      description: Fixed-point US dollar string. Most request fields accept 2-4 decimal places (e.g., "0.56", "0.5600"); responses emit up to 6. Order prices for a given market must fall on that market's price grid. `tick_size` is the smallest increment on that grid; a market can use a larger increment in some price ranges, so a multiple of `tick_size` is not always a valid price.
       example: "0.5600"
     GetOrderGroupResponse:
       type: object
@@ -2956,16 +3034,16 @@ components:
       properties:
         is_auto_cancel_enabled:
           type: boolean
-          description: Whether auto-cancel is enabled for this order group
+          description: Whether the order group is currently triggered. `true` after the group's limit is exceeded or it is triggered manually, in which case new orders in the group are rejected; `false` when the group is active, including after a reset.
         contracts_limit_fp:
           $ref: '#/components/schemas/FixedPointCount'
-          description: String representation of the current maximum contracts allowed over a rolling 15-second window.
+          description: String representation of the current contracts limit over a rolling window. The group triggers when the contracts matched in the window exceed this number.
           x-go-type-skip-optional-pointer: true
         orders:
           type: array
           items:
             type: string
-          description: List of order IDs that belong to this order group
+          description: List of IDs of the resting orders that belong to this order group
           x-go-type-skip-optional-pointer: true
         exchange_index:
           allOf:
@@ -3003,7 +3081,7 @@ components:
         amount:
           type: integer
           format: int64
-          description: The amount to transfer in centicents
+          description: The amount to transfer in centicents (1/100 of a cent, so 10000 is $1.00). Must be positive.
         source_exchange_shard:
           type: integer
           minimum: 0
@@ -3056,11 +3134,11 @@ components:
           x-go-type-skip-optional-pointer: true
         contracts_limit_fp:
           $ref: '#/components/schemas/FixedPointCount'
-          description: String representation of the current maximum contracts allowed over a rolling 15-second window.
+          description: String representation of the current contracts limit over a rolling window. The group triggers when the contracts matched in the window exceed this number.
           x-go-type-skip-optional-pointer: true
         is_auto_cancel_enabled:
           type: boolean
-          description: Whether auto-cancel is enabled for this order group
+          description: Whether the order group is currently triggered. `true` after the group's limit is exceeded or it is triggered manually, in which case new orders in the group are rejected; `false` when the group is active, including after a reset.
           x-go-type-skip-optional-pointer: true
         exchange_index:
           allOf:
@@ -3089,14 +3167,14 @@ components:
           type: integer
           format: int64
           minimum: 1
-          description: New maximum number of contracts that can be matched within this group over a rolling 15-second window. Whole contracts only. Provide contracts_limit or contracts_limit_fp; if both provided they must match.
+          description: New contracts limit for this group over a rolling window. The group triggers when the contracts matched in the window exceed this number. Whole contracts only. Provide contracts_limit or contracts_limit_fp; if both provided they must match.
           x-go-type-skip-optional-pointer: true
           x-oapi-codegen-extra-tags:
             validate: omitempty,gte=1
         contracts_limit_fp:
           $ref: '#/components/schemas/FixedPointCount'
           nullable: true
-          description: String representation of the new maximum number of contracts that can be matched within this group over a rolling 15-second window. Provide contracts_limit or contracts_limit_fp; if both provided they must match.
+          description: String representation of the new contracts limit for this group over a rolling window. The group triggers when the contracts matched in the window exceed this number. Must be a whole number of contracts (e.g. "100.00"). Provide contracts_limit or contracts_limit_fp; if both provided they must match.
     ExchangeStatus:
       type: object
       required:
@@ -3115,7 +3193,7 @@ components:
         exchange_estimated_resume_time:
           type: string
           format: date-time
-          description: Estimated downtime for the current exchange maintenance window. However, this is not guaranteed and can be extended.
+          description: Estimated time at which the exchange resumes from the current maintenance window. However, this is not guaranteed and can be extended.
           nullable: true
         exchange_index_statuses:
           type: array
@@ -3207,6 +3285,7 @@ components:
         expiration_time:
           type: integer
           format: int64
+          description: Order expiration as a Unix timestamp in seconds. A millisecond value is rejected with 400.
         time_in_force:
           type: string
           enum: ['fill_or_kill', 'good_till_canceled', 'immediate_or_cancel']
@@ -3532,6 +3611,7 @@ components:
         - title
         - underlying_ticker
         - contract_size
+        - reporting_contract_size
         - underlying_multiplier
         - tick_size
         - fractional_trading_enabled
@@ -3570,12 +3650,15 @@ components:
         contract_size:
           type: string
           description: Size of one contract in the market's underlying units, as a fixed-point number with 6 decimal places. Prices are per contract, and track the underlying asset's price × `underlying_multiplier` × `contract_size`.
+        reporting_contract_size:
+          type: string
+          description: Size of the contract in the market's filed product specification, in the same units as `contract_size`, as a fixed-point number with 6 decimal places.
         underlying_multiplier:
           type: string
           description: How many of the underlying asset make up one underlying unit, as a fixed-point number with 6 decimal places. For example, `1000.000000` on a market whose unit is a thousand of the asset.
         tick_size:
           $ref: '#/components/schemas/FixedPointDollars'
-          description: Minimum price increment in dollars.
+          description: Smallest price increment, in dollars, across the market's price ranges. A market can use a larger increment in some ranges, so not every multiple of `tick_size` is a valid order price.
         status:
           $ref: '#/components/schemas/MarginMarketStatus'
         fractional_trading_enabled:
@@ -4048,7 +4131,7 @@ components:
       properties:
         default_notional_value_risk_limit:
           type: string
-          description: The notional value risk limit for the user as a fixed-point dollar string with 4 decimal places (e.g., "5000.0000")
+          description: The account-level notional value risk limit Kalshi has set for the user, as a fixed-point dollar string with 4 decimal places (e.g., "5000.0000"). An empty string when no such limit is set.
           example: "5000.0000"
         notional_value_risk_limits_by_market_ticker:
           type: object
@@ -4056,7 +4139,7 @@ components:
             type: string
           description: Map of market_ticker to notional value risk limit as a fixed-point dollar string with 4 decimal places (e.g., "5000.0000"). If present, the market-level risk limit overrides the default notional value risk limit.
           example:
-            "market-abc-123": "5000.0000"
+            "KXBTCPERP": "5000.0000"
         total_current_usage:
           allOf:
             - $ref: '#/components/schemas/FixedPointDollars'
@@ -4078,7 +4161,7 @@ components:
             markets where the account holds positions or resting orders; like the total, values come from the
             exchange's read model and may slightly trail the engine.
           example:
-            "market-abc-123": "1250.0000"
+            "KXBTCPERP": "1250.0000"
         member_notional_value_risk_limit:
           allOf:
             - $ref: '#/components/schemas/FixedPointDollars'
@@ -4802,14 +4885,14 @@ components:
     MaxTsQuery:
       name: max_ts
       in: query
-      description: Filter items before this Unix timestamp
+      description: Return orders created at or before this Unix timestamp, in seconds
       schema:
         type: integer
         format: int64
     MinTsQuery:
       name: min_ts
       in: query
-      description: Filter items after this Unix timestamp
+      description: Return orders created at or after this Unix timestamp, in seconds
       schema:
         type: integer
         format: int64
@@ -4830,7 +4913,7 @@ components:
     StatusQuery:
       name: status
       in: query
-      description: Filter by status. Possible values depend on the endpoint.
+      description: Filter by order status. The value is matched exactly against the order's status, which is `resting`, `canceled`, or `executed`. Any other value normally returns no orders.
       schema:
         type: string
     TickerQuery:
@@ -4844,7 +4927,7 @@ components:
       name: subaccount
       in: query
       required: false
-      description: Subaccount number (0 for primary, 1-63 for subaccounts). If omitted, defaults to all subaccounts.
+      description: Subaccount number (0 for primary, 1-63 for subaccounts). If omitted, defaults to all subaccounts. Subaccount-restricted API keys can pass only their locked subaccount; on order and order group operations, omitting it scopes the request to that subaccount. An operation that takes isolated subaccount numbers (64 and above) here, or rejects them, says so in its own description.
       schema:
         type: integer
         minimum: 0
