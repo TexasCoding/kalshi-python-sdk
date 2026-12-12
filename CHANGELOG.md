@@ -2,6 +2,35 @@
 
 All notable changes to kalshi-sdk will be documented in this file.
 
+## 22.23.0 — 2026-12-12
+
+Reconciles nightly spec drift (#605). Additive only. No breaking changes.
+Synced OpenAPI 3.40.0 (149 operations) / AsyncAPI / perps specs.
+
+### Added
+
+- Core **`order_groups.list_multipliers()`** / **`order_groups.update_multiplier()`**
+  (sync + async) — `GET`/`PUT /portfolio/order_group_multipliers`. List
+  returns `list[OrderGroupMultiplier]` (markets left at the default of 1
+  are omitted). `update_multiplier` sets how much one market's fills count
+  toward order group limits (`multiplier` 0..10000; 1 restores default, 0
+  exempts). Optional `subaccount` query param. Applies to later fills only;
+  cleared when the market settles.
+- Perps **`MarginOrder.subaccount`** (`int | None`). Present when cancel,
+  amend, and decrease can target the order by subaccount number (0 primary,
+  1–63 numbered); omitted for managed isolated, ISV, and swaps orders.
+  (Closes #605).
+
+### Changed
+
+- Core operations 147 → 149 (146 → 148 mapped). OpenAPI stays 3.40.0.
+  `POST /portfolio/intra_exchange_instance_transfer` remains unimplemented
+  on the core client.
+
+### Docs
+
+- Order group multipliers; `MarginOrder.subaccount`; operation counts.
+
 ## 22.22.0 — 2026-12-10
 
 Reconciles nightly spec drift (#603). Additive only. No breaking changes.
