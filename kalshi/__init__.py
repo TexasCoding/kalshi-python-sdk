@@ -148,6 +148,7 @@ from kalshi.models import (
     GetLiveDatasResponse,
     GetMilestoneResponse,
     GetMilestonesResponse,
+    GetOrderGroupMultipliersResponse,
     GetOrderGroupResponse,
     GetQuoteResponse,
     GetQuotesResponse,
@@ -193,6 +194,7 @@ from kalshi.models import (
     Orderbook,
     OrderbookLevel,
     OrderGroup,
+    OrderGroupMultiplier,
     OrderQueuePosition,
     OrderStatusLiteral,
     Page,
@@ -246,6 +248,7 @@ from kalshi.models import (
     UpdateFCMSubtraderBlockedCategoriesRequest,
     UpdateFCMSubtraderBlockedCategoriesResponse,
     UpdateOrderGroupLimitRequest,
+    UpdateOrderGroupMultiplierRequest,
     UpdateSubaccountNettingRequest,
     UserDataTimestamp,
     UserFilterLiteral,
@@ -419,6 +422,7 @@ __all__ = [
     "GetLiveDatasResponse",
     "GetMilestoneResponse",
     "GetMilestonesResponse",
+    "GetOrderGroupMultipliersResponse",
     "GetOrderGroupResponse",
     "GetQuoteResponse",
     "GetQuoteStatsResponse",
@@ -486,6 +490,7 @@ __all__ = [
     "NullableList",
     "Order",
     "OrderGroup",
+    "OrderGroupMultiplier",
     "OrderQueuePosition",
     "OrderStatusLiteral",
     "Orderbook",
@@ -549,6 +554,7 @@ __all__ = [
     "UpdateFCMSubtraderBlockedCategoriesRequest",
     "UpdateFCMSubtraderBlockedCategoriesResponse",
     "UpdateOrderGroupLimitRequest",
+    "UpdateOrderGroupMultiplierRequest",
     "UpdateSubaccountNettingRequest",
     "UserDataTimestamp",
     "UserFilterLiteral",
@@ -563,4 +569,4 @@ __all__ = [
     "Withdrawal",
 ]
 
-__version__ = "22.22.0"
+__version__ = "22.23.0"

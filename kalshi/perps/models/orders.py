@@ -191,6 +191,10 @@ class MarginOrder(BaseModel):
 
     order_id: str
     user_id: str
+    # Present when cancel/amend/decrease can target the order by subaccount
+    # number (0 primary, 1-63 numbered). Omitted for managed isolated, ISV,
+    # and swaps orders.
+    subaccount: int | None = None
     client_order_id: str
     ticker: str
     side: BookSideLiteral

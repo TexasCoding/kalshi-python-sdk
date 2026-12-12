@@ -175,9 +175,12 @@ from kalshi.models.multivariate import (
 from kalshi.models.order_groups import (
     CreateOrderGroupRequest,
     CreateOrderGroupResponse,
+    GetOrderGroupMultipliersResponse,
     GetOrderGroupResponse,
     OrderGroup,
+    OrderGroupMultiplier,
     UpdateOrderGroupLimitRequest,
+    UpdateOrderGroupMultiplierRequest,
 )
 from kalshi.models.orders import (
     AmendOrderV2Request,
@@ -392,6 +395,7 @@ __all__ = [
     "GetLiveDatasResponse",
     "GetMilestoneResponse",
     "GetMilestonesResponse",
+    "GetOrderGroupMultipliersResponse",
     "GetOrderGroupResponse",
     "GetQuoteResponse",
     "GetQuoteStatsResponse",
@@ -435,6 +439,7 @@ __all__ = [
     "MveSelectedLeg",
     "Order",
     "OrderGroup",
+    "OrderGroupMultiplier",
     "OrderQueuePosition",
     "OrderStatusLiteral",
     "Orderbook",
@@ -490,6 +495,7 @@ __all__ = [
     "UpdateFCMSubtraderBlockedCategoriesRequest",
     "UpdateFCMSubtraderBlockedCategoriesResponse",
     "UpdateOrderGroupLimitRequest",
+    "UpdateOrderGroupMultiplierRequest",
     "UpdateSubaccountNettingRequest",
     "UserDataTimestamp",
     "UserFilterLiteral",

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from pydantic import AliasChoices, BaseModel, Field
+from pydantic import AliasChoices, AwareDatetime, BaseModel, Field
 
 from kalshi.types import FixedPointCount, NullableList, StrictInt
 
@@ -66,5 +66,34 @@ class UpdateOrderGroupLimitRequest(BaseModel):
     """Update-limit body. No `subaccount` — spec omits SubaccountQuery on /limit."""
 
     contracts_limit: StrictInt = Field(..., ge=1)
+
+    model_config = {"extra": "forbid"}
+
+
+class OrderGroupMultiplier(BaseModel):
+    """How much one market's fills count toward order group limits."""
+
+    market_ticker: str
+    subaccount_number: int
+    multiplier: int
+    exchange_index: int
+    last_updated_ts: AwareDatetime
+
+    model_config = {"extra": "allow"}
+
+
+class GetOrderGroupMultipliersResponse(BaseModel):
+    """List envelope for GET /portfolio/order_group_multipliers."""
+
+    order_group_multipliers: NullableList[OrderGroupMultiplier]
+
+    model_config = {"extra": "allow"}
+
+
+class UpdateOrderGroupMultiplierRequest(BaseModel):
+    """Update-multiplier body. ``subaccount`` is a query param, not a body field."""
+
+    market_ticker: str
+    multiplier: StrictInt = Field(..., ge=0, le=10000)
 
     model_config = {"extra": "forbid"}

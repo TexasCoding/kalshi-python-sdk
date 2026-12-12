@@ -56,6 +56,20 @@ def test_margin_order_accepts_reduce_only_cancel() -> None:
     assert order.last_update_reason == "ReduceOnlyCancel"
 
 
+def test_margin_order_parses_subaccount() -> None:
+    order = MarginOrder.model_validate(_order_dict(subaccount=3))
+    assert order.subaccount == 3
+    primary = MarginOrder.model_validate(_order_dict(subaccount=0))
+    assert primary.subaccount == 0
+
+
+def test_margin_order_omitted_subaccount_is_none() -> None:
+    order = MarginOrder.model_validate(_order_dict())
+    assert order.subaccount is None
+    assert order.order_id == "ord-1"
+    assert order.user_id == "usr-1"
+
+
 # ── create ───────────────────────────────────────────────────────────────────
 
 

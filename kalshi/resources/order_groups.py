@@ -10,7 +10,9 @@ from kalshi.models.order_groups import (
     CreateOrderGroupResponse,
     GetOrderGroupResponse,
     OrderGroup,
+    OrderGroupMultiplier,
     UpdateOrderGroupLimitRequest,
+    UpdateOrderGroupMultiplierRequest,
 )
 from kalshi.resources._base import (
     AsyncResource,
@@ -60,6 +62,26 @@ def _build_update_limit_body(
     return request.model_dump(exclude_none=True, by_alias=True, mode="json")
 
 
+def _build_update_multiplier_body(
+    request: UpdateOrderGroupMultiplierRequest | None,
+    *,
+    market_ticker: str | None,
+    multiplier: int | None,
+) -> dict[str, Any]:
+    _check_request_exclusive(request, market_ticker=market_ticker, multiplier=multiplier)
+    if request is None:
+        if market_ticker is None or multiplier is None:
+            raise TypeError(
+                "update_multiplier() requires `market_ticker` and `multiplier` "
+                "(or pass `request=...`)"
+            )
+        request = UpdateOrderGroupMultiplierRequest(
+            market_ticker=market_ticker,
+            multiplier=multiplier,
+        )
+    return request.model_dump(exclude_none=True, by_alias=True, mode="json")
+
+
 class OrderGroupsResource(SyncResource):
     """Sync order groups API."""
 
@@ -72,6 +94,19 @@ class OrderGroupsResource(SyncResource):
         data = self._get("/portfolio/order_groups", params=params, extra_headers=extra_headers)
         raw = data.get("order_groups", [])
         return [OrderGroup.model_validate(item) for item in raw]
+
+    def list_multipliers(
+        self, *, subaccount: int | None = None, extra_headers: dict[str, str] | None = None
+    ) -> builtins.list[OrderGroupMultiplier]:
+        # Returns plain list (not Page) — spec response has no cursor.
+        self._require_auth()
+        params = _params(subaccount=subaccount)
+        data = self._get(
+            "/portfolio/order_group_multipliers", params=params, extra_headers=extra_headers
+        )
+        # .get(key, []) misses explicit null; or [] coerces both.
+        raw = data.get("order_group_multipliers") or []
+        return [OrderGroupMultiplier.model_validate(item) for item in raw]
 
     def get(
         self,
@@ -208,6 +243,47 @@ class OrderGroupsResource(SyncResource):
             extra_headers=extra_headers,
         )
 
+    @overload
+    def update_multiplier(
+        self,
+        *,
+        request: UpdateOrderGroupMultiplierRequest,
+        subaccount: int | None = ...,
+        extra_headers: dict[str, str] | None = None,
+    ) -> None: ...
+    @overload
+    def update_multiplier(
+        self,
+        *,
+        market_ticker: str,
+        multiplier: int,
+        subaccount: int | None = ...,
+        extra_headers: dict[str, str] | None = None,
+    ) -> None: ...
+    def update_multiplier(
+        self,
+        *,
+        request: UpdateOrderGroupMultiplierRequest | None = None,
+        market_ticker: str | None = None,
+        multiplier: int | None = None,
+        subaccount: int | None = None,
+        extra_headers: dict[str, str] | None = None,
+    ) -> None:
+        # subaccount is a query param — not in the request body.
+        self._require_auth()
+        body = _build_update_multiplier_body(
+            request,
+            market_ticker=market_ticker,
+            multiplier=multiplier,
+        )
+        params = _params(subaccount=subaccount)
+        self._put(
+            "/portfolio/order_group_multipliers",
+            params=params,
+            json=body,
+            extra_headers=extra_headers,
+        )
+
 
 class AsyncOrderGroupsResource(AsyncResource):
     """Async order groups API."""
@@ -222,6 +298,18 @@ class AsyncOrderGroupsResource(AsyncResource):
         )
         raw = data.get("order_groups", [])
         return [OrderGroup.model_validate(item) for item in raw]
+
+    async def list_multipliers(
+        self, *, subaccount: int | None = None, extra_headers: dict[str, str] | None = None
+    ) -> builtins.list[OrderGroupMultiplier]:
+        self._require_auth()
+        params = _params(subaccount=subaccount)
+        data = await self._get(
+            "/portfolio/order_group_multipliers", params=params, extra_headers=extra_headers
+        )
+        # .get(key, []) misses explicit null; or [] coerces both.
+        raw = data.get("order_group_multipliers") or []
+        return [OrderGroupMultiplier.model_validate(item) for item in raw]
 
     async def get(
         self,
@@ -354,6 +442,46 @@ class AsyncOrderGroupsResource(AsyncResource):
         )
         await self._put(
             f"/portfolio/order_groups/{_seg(order_group_id, name='order_group_id')}/limit",
+            json=body,
+            extra_headers=extra_headers,
+        )
+
+    @overload
+    async def update_multiplier(
+        self,
+        *,
+        request: UpdateOrderGroupMultiplierRequest,
+        subaccount: int | None = ...,
+        extra_headers: dict[str, str] | None = None,
+    ) -> None: ...
+    @overload
+    async def update_multiplier(
+        self,
+        *,
+        market_ticker: str,
+        multiplier: int,
+        subaccount: int | None = ...,
+        extra_headers: dict[str, str] | None = None,
+    ) -> None: ...
+    async def update_multiplier(
+        self,
+        *,
+        request: UpdateOrderGroupMultiplierRequest | None = None,
+        market_ticker: str | None = None,
+        multiplier: int | None = None,
+        subaccount: int | None = None,
+        extra_headers: dict[str, str] | None = None,
+    ) -> None:
+        self._require_auth()
+        body = _build_update_multiplier_body(
+            request,
+            market_ticker=market_ticker,
+            multiplier=multiplier,
+        )
+        params = _params(subaccount=subaccount)
+        await self._put(
+            "/portfolio/order_group_multipliers",
+            params=params,
             json=body,
             extra_headers=extra_headers,
         )

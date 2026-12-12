@@ -82,6 +82,8 @@ every exception class.
 
 ::: kalshi.models.order_groups.UpdateOrderGroupLimitRequest
 
+::: kalshi.models.order_groups.UpdateOrderGroupMultiplierRequest
+
 ::: kalshi.models.subaccounts.CreateSubaccountRequest
 
 ::: kalshi.models.subaccounts.ApplySubaccountTransferRequest

@@ -292,7 +292,10 @@ perps.portfolio.cancel_cross_exit_trigger("BTC-PERP", trig.id)
   the position is hedged within a portfolio so its margin is computed at the
   portfolio level. `MarginOrder` gained an optional `order_reason`
   (`"liquidation"` / `"take_profit_stop_loss"`) identifying system-generated
-  orders.
+  orders. `MarginOrder.subaccount` (`int | None`, 0–63) is present when
+  cancel, amend, and decrease can target the order by subaccount number
+  (0 primary, 1–63 numbered) and omitted otherwise (managed isolated, ISV,
+  and swaps orders).
 
 ## Funding mechanics
 

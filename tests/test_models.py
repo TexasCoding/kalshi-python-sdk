@@ -1112,6 +1112,11 @@ class TestStrictIntRejectsBoolOnRequestModels:
                 "contracts_limit",
                 {},
             ),
+            (
+                "kalshi.models.order_groups:UpdateOrderGroupMultiplierRequest",
+                "multiplier",
+                {"market_ticker": "KXWTI-26"},
+            ),
             # Communications / RFQ
             (
                 "kalshi.models.communications:CreateRFQRequest",

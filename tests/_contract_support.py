@@ -548,6 +548,17 @@ METHOD_ENDPOINT_MAP: list[MethodEndpointEntry] = [
         path_template="/portfolio/order_groups/{order_group_id}/limit",
         request_body_schema="#/components/schemas/UpdateOrderGroupLimitRequest",
     ),
+    MethodEndpointEntry(
+        sdk_method="kalshi.resources.order_groups.OrderGroupsResource.list_multipliers",
+        http_method="GET",
+        path_template="/portfolio/order_group_multipliers",
+    ),
+    MethodEndpointEntry(
+        sdk_method="kalshi.resources.order_groups.OrderGroupsResource.update_multiplier",
+        http_method="PUT",
+        path_template="/portfolio/order_group_multipliers",
+        request_body_schema="#/components/schemas/UpdateOrderGroupMultiplierRequest",
+    ),
     # ── communications / RFQ ────────────────────────────────────────────────
     MethodEndpointEntry(
         sdk_method="kalshi.resources.communications.CommunicationsResource.get_id",
