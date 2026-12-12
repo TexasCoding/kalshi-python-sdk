@@ -69,6 +69,7 @@ exposed by each resource method stays in lockstep with the OpenAPI spec.
 | `client.multivariate_collections.create_market` | `CreateMarketInMultivariateEventCollectionRequest` |
 | `client.order_groups.create` | `CreateOrderGroupRequest` |
 | `client.order_groups.update_limit` | `UpdateOrderGroupLimitRequest` |
+| `client.order_groups.update_multiplier` | `UpdateOrderGroupMultiplierRequest` |
 | `client.subaccounts.transfer` | `ApplySubaccountTransferRequest` |
 | `client.subaccounts.update_netting` | `UpdateSubaccountNettingRequest` |
 

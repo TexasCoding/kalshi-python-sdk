@@ -16,6 +16,8 @@ Auth required throughout.
 | `reset(order_group_id, *, subaccount=None)` | `PUT /portfolio/order_groups/{id}/reset` |
 | `trigger(order_group_id, *, subaccount=None)` | `PUT /portfolio/order_groups/{id}/trigger` |
 | `update_limit(order_group_id, *, contracts_limit)` | `PUT /portfolio/order_groups/{id}/limit` |
+| `list_multipliers(*, subaccount=None)` | `GET /portfolio/order_group_multipliers` |
+| `update_multiplier(*, market_ticker, multiplier, subaccount=None)` | `PUT /portfolio/order_group_multipliers` |
 
 !!! info "Non-standard create path"
     `create()` POSTs to `/portfolio/order_groups/create`, not `/portfolio/order_groups`.
@@ -76,6 +78,26 @@ client.order_groups.update_limit("og_abc", contracts_limit=200)
 `update_limit` has **no `subaccount=` kwarg** — the OpenAPI spec omits the
 subaccount query parameter on this path. Route via the group's own
 subaccount-on-create instead.
+
+## Multipliers
+
+How much one market's fills count toward order group limits for a
+subaccount. Markets left at the default of 1 are not listed. A multiplier
+of `0` exempts the market; `1` restores the default. The new value applies
+to later fills only, and it is cleared when the market settles.
+
+```python
+from kalshi import UpdateOrderGroupMultiplierRequest
+
+for m in client.order_groups.list_multipliers():
+    print(m.market_ticker, m.multiplier, m.subaccount_number)
+
+client.order_groups.update_multiplier(market_ticker="KXWTI-26", multiplier=2)
+client.order_groups.update_multiplier(
+    request=UpdateOrderGroupMultiplierRequest(market_ticker="KXWTI-26", multiplier=0),
+    subaccount=1,
+)
+```
 
 ## Exchange index (v2.1.0)
 

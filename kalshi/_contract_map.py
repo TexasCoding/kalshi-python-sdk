@@ -476,6 +476,14 @@ CONTRACT_MAP: list[ContractEntry] = [
         sdk_model="kalshi.models.order_groups.CreateOrderGroupResponse",
         spec_schema="CreateOrderGroupResponse",
     ),
+    ContractEntry(
+        sdk_model="kalshi.models.order_groups.OrderGroupMultiplier",
+        spec_schema="OrderGroupMultiplier",
+    ),
+    ContractEntry(
+        sdk_model="kalshi.models.order_groups.GetOrderGroupMultipliersResponse",
+        spec_schema="GetOrderGroupMultipliersResponse",
+    ),
     # -- markets sub-models (#171) ---------------------------------------
     ContractEntry(
         sdk_model="kalshi.models.markets.BidAskDistribution",

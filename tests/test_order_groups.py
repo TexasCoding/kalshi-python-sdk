@@ -17,15 +17,19 @@ from kalshi.client import KalshiClient
 from kalshi.config import DEMO_BASE_URL, DEMO_WS_URL, KalshiConfig
 from kalshi.errors import (
     AuthRequiredError,
+    KalshiAuthError,
     KalshiNotFoundError,
     KalshiValidationError,
 )
 from kalshi.models.order_groups import (
     CreateOrderGroupRequest,
     CreateOrderGroupResponse,
+    GetOrderGroupMultipliersResponse,
     GetOrderGroupResponse,
     OrderGroup,
+    OrderGroupMultiplier,
     UpdateOrderGroupLimitRequest,
+    UpdateOrderGroupMultiplierRequest,
 )
 from kalshi.resources.order_groups import (
     AsyncOrderGroupsResource,
@@ -112,6 +116,20 @@ class TestOrderGroupModels:
         )
         assert resp.order_group_id == "grp-new"
 
+    def test_order_group_multiplier_parses_required_fields(self) -> None:
+        m = OrderGroupMultiplier.model_validate(_MULTIPLIER)
+        assert m.market_ticker == "KXWTI-26"
+        assert m.subaccount_number == 0
+        assert m.multiplier == 2
+        assert m.exchange_index == 0
+        assert m.last_updated_ts.tzinfo is not None
+
+    def test_get_order_group_multipliers_response_null_list(self) -> None:
+        resp = GetOrderGroupMultipliersResponse.model_validate(
+            {"order_group_multipliers": None}
+        )
+        assert resp.order_group_multipliers == []
+
 
 class TestOrderGroupRequestModels:
     def test_create_request_serializes_contracts_limit(self) -> None:
@@ -146,8 +164,40 @@ class TestOrderGroupRequestModels:
         # subaccount is NOT on this request per spec (no SubaccountQuery on /limit)
         assert "subaccount" in str(exc.value).lower() or "extra" in str(exc.value).lower()
 
+    def test_update_multiplier_request_serializes(self) -> None:
+        req = UpdateOrderGroupMultiplierRequest(market_ticker="KXWTI-26", multiplier=2)
+        body = req.model_dump(exclude_none=True, by_alias=True, mode="json")
+        assert body == {"market_ticker": "KXWTI-26", "multiplier": 2}
+
+    def test_update_multiplier_request_forbids_extra(self) -> None:
+        with pytest.raises(ValidationError) as exc:
+            UpdateOrderGroupMultiplierRequest(
+                market_ticker="KXWTI-26", multiplier=1, phantom=True  # type: ignore[call-arg]
+            )
+        assert "phantom" in str(exc.value).lower() or "extra" in str(exc.value).lower()
+
+    def test_update_multiplier_request_rejects_out_of_range(self) -> None:
+        with pytest.raises(ValidationError):
+            UpdateOrderGroupMultiplierRequest(market_ticker="KXWTI-26", multiplier=-1)
+        with pytest.raises(ValidationError):
+            UpdateOrderGroupMultiplierRequest(market_ticker="KXWTI-26", multiplier=10001)
+
+    def test_update_multiplier_request_accepts_bounds(self) -> None:
+        zero = UpdateOrderGroupMultiplierRequest(market_ticker="KXWTI-26", multiplier=0)
+        assert zero.multiplier == 0
+        cap = UpdateOrderGroupMultiplierRequest(market_ticker="KXWTI-26", multiplier=10000)
+        assert cap.multiplier == 10000
+
 
 _MINIMAL_OG = {"id": "grp-1", "contracts_limit_fp": "5", "is_auto_cancel_enabled": True}
+
+_MULTIPLIER = {
+    "market_ticker": "KXWTI-26",
+    "subaccount_number": 0,
+    "multiplier": 2,
+    "exchange_index": 0,
+    "last_updated_ts": "2026-01-15T12:00:00Z",
+}
 
 
 class TestOrderGroupsList:
@@ -187,6 +237,124 @@ class TestOrderGroupsList:
             return_value=httpx.Response(200, json={"order_groups": []})
         )
         assert order_groups.list() == []
+
+
+class TestOrderGroupsListMultipliers:
+    @respx.mock
+    def test_list_multipliers_parses_entries(
+        self,
+        order_groups: OrderGroupsResource,
+    ) -> None:
+        respx.get(
+            "https://test.kalshi.com/trade-api/v2/portfolio/order_group_multipliers"
+        ).mock(
+            return_value=httpx.Response(
+                200,
+                json={
+                    "order_group_multipliers": [
+                        _MULTIPLIER,
+                        {
+                            **_MULTIPLIER,
+                            "market_ticker": "KXBRENT-26",
+                            "multiplier": 0,
+                            "exchange_index": 1,
+                            "subaccount_number": 3,
+                        },
+                    ]
+                },
+            )
+        )
+        result = order_groups.list_multipliers()
+        assert len(result) == 2
+        assert all(isinstance(m, OrderGroupMultiplier) for m in result)
+        assert result[0].market_ticker == "KXWTI-26"
+        assert result[0].multiplier == 2
+        assert result[0].exchange_index == 0
+        assert result[0].last_updated_ts.tzinfo is not None
+        assert result[1].multiplier == 0
+        assert result[1].exchange_index == 1
+        assert result[1].subaccount_number == 3
+
+    @respx.mock
+    def test_list_multipliers_sends_subaccount_query(
+        self,
+        order_groups: OrderGroupsResource,
+    ) -> None:
+        route = respx.get(
+            "https://test.kalshi.com/trade-api/v2/portfolio/order_group_multipliers"
+        ).mock(return_value=httpx.Response(200, json={"order_group_multipliers": []}))
+        order_groups.list_multipliers(subaccount=3)
+        assert route.calls[0].request.url.params["subaccount"] == "3"
+
+    @respx.mock
+    def test_list_multipliers_omits_subaccount_when_unset(
+        self,
+        order_groups: OrderGroupsResource,
+    ) -> None:
+        route = respx.get(
+            "https://test.kalshi.com/trade-api/v2/portfolio/order_group_multipliers"
+        ).mock(return_value=httpx.Response(200, json={"order_group_multipliers": []}))
+        order_groups.list_multipliers()
+        assert "subaccount" not in route.calls[0].request.url.params
+
+    @respx.mock
+    def test_list_multipliers_null_or_missing_list(
+        self,
+        order_groups: OrderGroupsResource,
+    ) -> None:
+        route = respx.get(
+            "https://test.kalshi.com/trade-api/v2/portfolio/order_group_multipliers"
+        )
+        route.mock(return_value=httpx.Response(200, json={}))
+        assert order_groups.list_multipliers() == []
+        route.mock(
+            return_value=httpx.Response(200, json={"order_group_multipliers": None})
+        )
+        assert order_groups.list_multipliers() == []
+
+    @respx.mock
+    def test_list_multipliers_edge_bounds(
+        self,
+        order_groups: OrderGroupsResource,
+    ) -> None:
+        respx.get(
+            "https://test.kalshi.com/trade-api/v2/portfolio/order_group_multipliers"
+        ).mock(
+            return_value=httpx.Response(
+                200,
+                json={
+                    "order_group_multipliers": [
+                        {**_MULTIPLIER, "multiplier": 0},
+                        {**_MULTIPLIER, "market_ticker": "KXBRENT-26", "multiplier": 10000},
+                    ]
+                },
+            )
+        )
+        result = order_groups.list_multipliers()
+        assert result[0].multiplier == 0
+        assert result[1].multiplier == 10000
+
+    @respx.mock
+    def test_list_multipliers_400(
+        self,
+        order_groups: OrderGroupsResource,
+    ) -> None:
+        respx.get(
+            "https://test.kalshi.com/trade-api/v2/portfolio/order_group_multipliers"
+        ).mock(return_value=httpx.Response(400, json={"message": "bad request"}))
+        with pytest.raises(KalshiValidationError):
+            order_groups.list_multipliers()
+
+    @respx.mock
+    def test_list_multipliers_401(
+        self,
+        order_groups: OrderGroupsResource,
+    ) -> None:
+        respx.get(
+            "https://test.kalshi.com/trade-api/v2/portfolio/order_group_multipliers"
+        ).mock(return_value=httpx.Response(401, json={"message": "unauthorized"}))
+        with pytest.raises(KalshiAuthError):
+            order_groups.list_multipliers()
 
 
 class TestOrderGroupsGet:
@@ -345,6 +513,103 @@ class TestOrderGroupsMutations:
             order_groups.update_limit("gone", contracts_limit=5)
 
 
+class TestOrderGroupsUpdateMultiplier:
+    @respx.mock
+    def test_update_multiplier_sends_put_with_body(
+        self,
+        order_groups: OrderGroupsResource,
+    ) -> None:
+        route = respx.put(
+            "https://test.kalshi.com/trade-api/v2/portfolio/order_group_multipliers"
+        ).mock(return_value=httpx.Response(200, json={}))
+        result = order_groups.update_multiplier(market_ticker="KXWTI-26", multiplier=2)
+        assert result is None
+        body = json.loads(route.calls[0].request.content)
+        assert body == {"market_ticker": "KXWTI-26", "multiplier": 2}
+        assert "subaccount" not in body
+        assert "subaccount" not in route.calls[0].request.url.params
+
+    @respx.mock
+    def test_update_multiplier_sends_subaccount_query(
+        self,
+        order_groups: OrderGroupsResource,
+    ) -> None:
+        route = respx.put(
+            "https://test.kalshi.com/trade-api/v2/portfolio/order_group_multipliers"
+        ).mock(return_value=httpx.Response(200, json={}))
+        order_groups.update_multiplier(
+            market_ticker="KXWTI-26", multiplier=2, subaccount=3
+        )
+        assert route.calls[0].request.url.params["subaccount"] == "3"
+        body = json.loads(route.calls[0].request.content)
+        assert "subaccount" not in body
+
+    @respx.mock
+    def test_update_multiplier_via_request_model(
+        self,
+        order_groups: OrderGroupsResource,
+    ) -> None:
+        route = respx.put(
+            "https://test.kalshi.com/trade-api/v2/portfolio/order_group_multipliers"
+        ).mock(return_value=httpx.Response(200, json={}))
+        order_groups.update_multiplier(
+            request=UpdateOrderGroupMultiplierRequest(
+                market_ticker="KXWTI-26", multiplier=0
+            )
+        )
+        body = json.loads(route.calls[0].request.content)
+        assert body == {"market_ticker": "KXWTI-26", "multiplier": 0}
+
+    @respx.mock
+    def test_update_multiplier_request_plus_subaccount_query(
+        self,
+        order_groups: OrderGroupsResource,
+    ) -> None:
+        route = respx.put(
+            "https://test.kalshi.com/trade-api/v2/portfolio/order_group_multipliers"
+        ).mock(return_value=httpx.Response(200, json={}))
+        order_groups.update_multiplier(
+            request=UpdateOrderGroupMultiplierRequest(
+                market_ticker="KXWTI-26", multiplier=1
+            ),
+            subaccount=1,
+        )
+        assert route.calls[0].request.url.params["subaccount"] == "1"
+        body = json.loads(route.calls[0].request.content)
+        assert "subaccount" not in body
+
+    @respx.mock
+    def test_update_multiplier_404(self, order_groups: OrderGroupsResource) -> None:
+        respx.put(
+            "https://test.kalshi.com/trade-api/v2/portfolio/order_group_multipliers"
+        ).mock(return_value=httpx.Response(404, json={"message": "not found"}))
+        with pytest.raises(KalshiNotFoundError):
+            order_groups.update_multiplier(market_ticker="MISSING", multiplier=1)
+
+    def test_update_multiplier_both_request_and_kwargs_raises(
+        self,
+        order_groups: OrderGroupsResource,
+    ) -> None:
+        with pytest.raises(TypeError):
+            order_groups.update_multiplier(
+                request=UpdateOrderGroupMultiplierRequest(
+                    market_ticker="KXWTI-26", multiplier=1
+                ),
+                market_ticker="KXWTI-26",
+            )
+
+    def test_update_multiplier_missing_required_raises(
+        self,
+        order_groups: OrderGroupsResource,
+    ) -> None:
+        with pytest.raises(TypeError):
+            order_groups.update_multiplier()
+        with pytest.raises(TypeError):
+            order_groups.update_multiplier(market_ticker="KXWTI-26")
+        with pytest.raises(TypeError):
+            order_groups.update_multiplier(multiplier=1)
+
+
 @pytest.mark.asyncio
 class TestAsyncOrderGroups:
     async def test_list(
@@ -434,6 +699,62 @@ class TestAsyncOrderGroups:
         body = json.loads(route.calls[0].request.content)
         assert body == {"contracts_limit": 10}
 
+    async def test_list_multipliers(
+        self,
+        async_order_groups: AsyncOrderGroupsResource,
+        respx_mock: respx.MockRouter,
+    ) -> None:
+        respx_mock.get(
+            "https://test.kalshi.com/trade-api/v2/portfolio/order_group_multipliers"
+        ).mock(return_value=httpx.Response(200, json={"order_group_multipliers": [_MULTIPLIER]}))
+        result = await async_order_groups.list_multipliers()
+        assert len(result) == 1
+        assert isinstance(result[0], OrderGroupMultiplier)
+        assert result[0].last_updated_ts.tzinfo is not None
+
+    async def test_list_multipliers_null(
+        self,
+        async_order_groups: AsyncOrderGroupsResource,
+        respx_mock: respx.MockRouter,
+    ) -> None:
+        respx_mock.get(
+            "https://test.kalshi.com/trade-api/v2/portfolio/order_group_multipliers"
+        ).mock(return_value=httpx.Response(200, json={"order_group_multipliers": None}))
+        assert await async_order_groups.list_multipliers() == []
+
+    async def test_update_multiplier(
+        self,
+        async_order_groups: AsyncOrderGroupsResource,
+        respx_mock: respx.MockRouter,
+    ) -> None:
+        route = respx_mock.put(
+            "https://test.kalshi.com/trade-api/v2/portfolio/order_group_multipliers"
+        ).mock(return_value=httpx.Response(200, json={}))
+        result = await async_order_groups.update_multiplier(
+            market_ticker="KXWTI-26", multiplier=2
+        )
+        assert result is None
+        body = json.loads(route.calls[0].request.content)
+        assert body == {"market_ticker": "KXWTI-26", "multiplier": 2}
+
+    async def test_update_multiplier_via_request(
+        self,
+        async_order_groups: AsyncOrderGroupsResource,
+        respx_mock: respx.MockRouter,
+    ) -> None:
+        route = respx_mock.put(
+            "https://test.kalshi.com/trade-api/v2/portfolio/order_group_multipliers"
+        ).mock(return_value=httpx.Response(200, json={}))
+        await async_order_groups.update_multiplier(
+            request=UpdateOrderGroupMultiplierRequest(
+                market_ticker="KXWTI-26", multiplier=0
+            ),
+            subaccount=2,
+        )
+        body = json.loads(route.calls[0].request.content)
+        assert body == {"market_ticker": "KXWTI-26", "multiplier": 0}
+        assert route.calls[0].request.url.params["subaccount"] == "2"
+
 
 class TestOrderGroupsAuthGuard:
     def test_list_requires_auth(self, unauth_order_groups: OrderGroupsResource) -> None:
@@ -475,6 +796,20 @@ class TestOrderGroupsAuthGuard:
     ) -> None:
         with pytest.raises(AuthRequiredError):
             unauth_order_groups.update_limit("grp-1", contracts_limit=1)
+
+    def test_list_multipliers_requires_auth(
+        self,
+        unauth_order_groups: OrderGroupsResource,
+    ) -> None:
+        with pytest.raises(AuthRequiredError):
+            unauth_order_groups.list_multipliers()
+
+    def test_update_multiplier_requires_auth(
+        self,
+        unauth_order_groups: OrderGroupsResource,
+    ) -> None:
+        with pytest.raises(AuthRequiredError):
+            unauth_order_groups.update_multiplier(market_ticker="KXWTI-26", multiplier=1)
 
 
 class TestClientWiring:
