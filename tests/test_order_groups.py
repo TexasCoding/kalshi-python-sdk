@@ -755,6 +755,28 @@ class TestAsyncOrderGroups:
         assert body == {"market_ticker": "KXWTI-26", "multiplier": 0}
         assert route.calls[0].request.url.params["subaccount"] == "2"
 
+    async def test_list_multipliers_400(
+        self,
+        async_order_groups: AsyncOrderGroupsResource,
+        respx_mock: respx.MockRouter,
+    ) -> None:
+        respx_mock.get(
+            "https://test.kalshi.com/trade-api/v2/portfolio/order_group_multipliers"
+        ).mock(return_value=httpx.Response(400, json={"message": "bad request"}))
+        with pytest.raises(KalshiValidationError):
+            await async_order_groups.list_multipliers()
+
+    async def test_update_multiplier_404(
+        self,
+        async_order_groups: AsyncOrderGroupsResource,
+        respx_mock: respx.MockRouter,
+    ) -> None:
+        respx_mock.put(
+            "https://test.kalshi.com/trade-api/v2/portfolio/order_group_multipliers"
+        ).mock(return_value=httpx.Response(404, json={"message": "not found"}))
+        with pytest.raises(KalshiNotFoundError):
+            await async_order_groups.update_multiplier(market_ticker="MISSING", multiplier=1)
+
 
 class TestOrderGroupsAuthGuard:
     def test_list_requires_auth(self, unauth_order_groups: OrderGroupsResource) -> None:
