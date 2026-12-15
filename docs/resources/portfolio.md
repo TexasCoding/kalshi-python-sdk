@@ -221,7 +221,10 @@ Take-profit / stop-loss brackets on an event-contract position. These routes
 are hidden in the published OpenAPI (`x-excluded`) until the feature launches.
 `PUT` and `DELETE` are never retried. Prices are YES prices (`DollarDecimal`).
 `set_exit_trigger` replaces both legs — omit a leg to clear it, and pass at
-least one of `stop_loss_price` or `take_profit_price`.
+least one of `stop_loss_price` or `take_profit_price`. Optional per-leg
+`stop_loss_slippage` / `take_profit_slippage` (`EventContractExitSlippage`)
+set each leg's fill allowance. `slippage` still sets both legs and is
+deprecated upstream in favour of the per-leg fields.
 
 ```python
 from decimal import Decimal

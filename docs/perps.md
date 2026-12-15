@@ -182,6 +182,9 @@ supplied; the client rejects zero and negative values. Optional `count` is
 the contracts the trigger closes when it fires; omit it to cover the whole
 position. If supplied, it must be a whole number of contracts, or a multiple
 of `0.01` on a market whose `fractional_trading_enabled` is true.
+Optional per-leg slippage caps: `stop_loss_slippage_amount` /
+`take_profit_slippage_amount` (`DollarDecimal`) or
+`stop_loss_slippage_bps` / `take_profit_slippage_bps` (0–9999).
 
 ```python
 from decimal import Decimal

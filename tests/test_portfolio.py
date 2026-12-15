@@ -1719,6 +1719,9 @@ class TestExitTriggers:
         assert resp.exit_trigger is not None
         assert resp.exit_trigger.id == "trig-1"
         assert resp.exit_trigger.stop_loss_price == Decimal("0.4000")
+        assert resp.exit_trigger.slippage is None
+        assert resp.exit_trigger.stop_loss_slippage is None
+        assert resp.exit_trigger.take_profit_slippage is None
         assert len(resp.exit_triggers) == 1
         assert dict(route.calls[0].request.url.params) == {"kind": "bracket", "subaccount": "2"}
 
@@ -1779,6 +1782,78 @@ class TestExitTriggers:
         assert attached.stop_loss_price == Decimal("0.5600")
 
     @respx.mock
+    def test_put_sends_stop_loss_slippage(self, portfolio: PortfolioResource) -> None:
+        route = respx.put(f"{_BASE}/portfolio/positions/MKT-A/exit_trigger").mock(
+            return_value=httpx.Response(200, json=_TRIGGER)
+        )
+        trigger = portfolio.set_exit_trigger(
+            "MKT-A",
+            request=SetEventContractExitTriggerRequest(
+                stop_loss_price=Decimal("0.5600"),
+                stop_loss_slippage=EventContractExitSlippage(unit="cents", value=5),
+            ),
+        )
+        assert trigger.id == "trig-1"
+        body = json.loads(route.calls[0].request.content)
+        assert body == {
+            "stop_loss_price": "0.5600",
+            "stop_loss_slippage": {"unit": "cents", "value": 5},
+        }
+
+    @respx.mock
+    def test_response_parses_per_leg_and_legacy_slippage(
+        self, portfolio: PortfolioResource
+    ) -> None:
+        payload = {
+            **_TRIGGER,
+            "slippage": {"unit": "bps", "value": 10},
+            "stop_loss_slippage": {"unit": "cents", "value": 5},
+            "take_profit_slippage": {"unit": "bps", "value": 25},
+        }
+        respx.get(f"{_BASE}/portfolio/positions/MKT-A/exit_trigger").mock(
+            return_value=httpx.Response(
+                200,
+                json={"exit_trigger": payload, "exit_triggers": [payload]},
+            )
+        )
+        resp = portfolio.exit_triggers("MKT-A")
+        assert resp.exit_trigger is not None
+        assert resp.exit_trigger.slippage is not None
+        assert resp.exit_trigger.slippage.unit == "bps"
+        assert resp.exit_trigger.slippage.value == 10
+        assert resp.exit_trigger.stop_loss_slippage is not None
+        assert resp.exit_trigger.stop_loss_slippage.unit == "cents"
+        assert resp.exit_trigger.stop_loss_slippage.value == 5
+        assert resp.exit_trigger.take_profit_slippage is not None
+        assert resp.exit_trigger.take_profit_slippage.value == 25
+
+    def test_stop_loss_slippage_cents_cap_and_unknown_key(self) -> None:
+        with pytest.raises(ValidationError):
+            SetEventContractExitTriggerRequest.model_validate(
+                {
+                    "stop_loss_price": "0.5600",
+                    "stop_loss_slippage": {"unit": "cents", "value": 100},
+                }
+            )
+        with pytest.raises(ValidationError):
+            SetEventContractExitTriggerRequest.model_validate(
+                {
+                    "stop_loss_price": "0.5600",
+                    "stop_loss_slippage": {"unit": "cents", "value": 5, "ghost": "x"},
+                }
+            )
+
+    def test_slippage_edge_zero_and_bps_9999(self) -> None:
+        req = SetEventContractExitTriggerRequest(
+            stop_loss_price=Decimal("0.5600"),
+            stop_loss_slippage=EventContractExitSlippage(unit="cents", value=0),
+            take_profit_slippage=EventContractExitSlippage(unit="bps", value=9999),
+        )
+        dumped = req.model_dump(exclude_none=True, by_alias=True, mode="json")
+        assert dumped["stop_loss_slippage"] == {"unit": "cents", "value": 0}
+        assert dumped["take_profit_slippage"] == {"unit": "bps", "value": 9999}
+
+    @respx.mock
     def test_put_400(self, portfolio: PortfolioResource) -> None:
         respx.put(f"{_BASE}/portfolio/positions/MKT-A/exit_trigger").mock(
             return_value=httpx.Response(400, json={"error": "bad"})
@@ -1832,6 +1907,37 @@ class TestExitTriggers:
         )
         assert updated.status == "active"
         assert await async_portfolio.cancel_exit_trigger("MKT-A") is None
+
+    @respx.mock
+    @pytest.mark.asyncio
+    async def test_async_put_sends_stop_loss_slippage(
+        self, async_portfolio: AsyncPortfolioResource
+    ) -> None:
+        payload = {
+            **_TRIGGER,
+            "stop_loss_slippage": {"unit": "cents", "value": 5},
+            "take_profit_slippage": {"unit": "bps", "value": 25},
+        }
+        route = respx.put(f"{_BASE}/portfolio/positions/MKT-A/exit_trigger").mock(
+            return_value=httpx.Response(200, json=payload)
+        )
+        updated = await async_portfolio.set_exit_trigger(
+            "MKT-A",
+            request=SetEventContractExitTriggerRequest(
+                stop_loss_price=Decimal("0.4000"),
+                stop_loss_slippage=EventContractExitSlippage(unit="cents", value=5),
+            ),
+        )
+        body = json.loads(route.calls[0].request.content)
+        assert body == {
+            "stop_loss_price": "0.4000",
+            "stop_loss_slippage": {"unit": "cents", "value": 5},
+        }
+        assert updated.stop_loss_slippage is not None
+        assert updated.stop_loss_slippage.value == 5
+        assert updated.take_profit_slippage is not None
+        assert updated.take_profit_slippage.value == 25
+        assert updated.slippage is None
 
 
 class TestCreditHistory:

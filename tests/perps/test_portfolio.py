@@ -19,6 +19,7 @@ from kalshi.errors import (
 )
 from kalshi.perps import AsyncPerpsClient, PerpsClient, PerpsConfig
 from kalshi.perps.models.portfolio import (
+    ExitTrigger,
     MarginFill,
     MarginPosition,
     MarginTrade,
@@ -647,8 +648,41 @@ class TestExitTriggers:
             "BTC-PERP", request=req, subaccount=1
         )
         assert trig.status == "active"
-        assert json.loads(route.calls[0].request.content)["kind"] == "bracket"
+        body = json.loads(route.calls[0].request.content)
+        assert body["kind"] == "bracket"
+        assert "stop_loss_slippage_amount" not in body
+        assert "stop_loss_slippage_bps" not in body
+        assert "take_profit_slippage_amount" not in body
+        assert "take_profit_slippage_bps" not in body
         assert dict(route.calls[0].request.url.params)["subaccount"] == "1"
+
+    @respx.mock
+    def test_set_cross_sends_per_leg_slippage(self, perps_client: PerpsClient) -> None:
+        route = respx.put(f"{BASE}/margin/cross/positions/BTC-PERP/exit_trigger").mock(
+            return_value=httpx.Response(
+                200,
+                json=_exit_trigger(
+                    stop_loss_slippage_amount="0.50",
+                    take_profit_slippage_bps=50,
+                ),
+            )
+        )
+        req = SetCrossExitTriggerRequest(
+            kind="bracket",
+            stop_loss_price=Decimal("50000.0000"),
+            stop_loss_slippage_amount=Decimal("0.50"),
+            take_profit_slippage_bps=50,
+        )
+        trig = perps_client.portfolio.set_cross_exit_trigger("BTC-PERP", request=req)
+        body = json.loads(route.calls[0].request.content)
+        assert body["stop_loss_slippage_amount"] == "0.50"
+        assert body["take_profit_slippage_bps"] == 50
+        assert "stop_loss_slippage_bps" not in body
+        assert "take_profit_slippage_amount" not in body
+        assert trig.stop_loss_slippage_amount == Decimal("0.50")
+        assert trig.take_profit_slippage_bps == 50
+        assert trig.stop_loss_slippage_bps is None
+        assert trig.take_profit_slippage_amount is None
 
     @respx.mock
     def test_cancel_cross_collection(self, perps_client: PerpsClient) -> None:
@@ -670,7 +704,38 @@ class TestExitTriggers:
             "BTC-PERP", "trg-1", request=req
         )
         assert trig.id == "trg-1"
-        assert json.loads(route.calls[0].request.content)["stop_loss_price"] == "49000.0000"
+        body = json.loads(route.calls[0].request.content)
+        assert body["stop_loss_price"] == "49000.0000"
+        assert "stop_loss_slippage_amount" not in body
+        assert "take_profit_slippage_bps" not in body
+
+    @respx.mock
+    def test_update_cross_sends_per_leg_slippage(self, perps_client: PerpsClient) -> None:
+        route = respx.put(
+            f"{BASE}/margin/cross/positions/BTC-PERP/exit_trigger/trg-1"
+        ).mock(
+            return_value=httpx.Response(
+                200,
+                json=_exit_trigger(
+                    take_profit_slippage_amount="1.00",
+                    stop_loss_slippage_bps=25,
+                ),
+            )
+        )
+        req = UpdateExitTriggerRequest(
+            stop_loss_slippage_bps=25,
+            take_profit_slippage_amount=Decimal("1.00"),
+        )
+        trig = perps_client.portfolio.update_cross_exit_trigger(
+            "BTC-PERP", "trg-1", request=req
+        )
+        body = json.loads(route.calls[0].request.content)
+        assert body == {
+            "stop_loss_slippage_bps": 25,
+            "take_profit_slippage_amount": "1.00",
+        }
+        assert trig.stop_loss_slippage_bps == 25
+        assert trig.take_profit_slippage_amount == Decimal("1.00")
 
     @respx.mock
     def test_cancel_cross_by_id(self, perps_client: PerpsClient) -> None:
@@ -698,8 +763,38 @@ class TestExitTriggers:
         req = SetIsolatedExitTriggerRequest(kind="trailing", trail_bps=100)
         trig = perps_client.portfolio.set_isolated_exit_trigger("ETH-PERP", request=req)
         assert trig.ticker == "ETH-PERP"
-        assert json.loads(route.calls[0].request.content)["trail_bps"] == 100
+        isolated_body = json.loads(route.calls[0].request.content)
+        assert isolated_body["trail_bps"] == 100
+        assert "stop_loss_slippage_amount" not in isolated_body
+        assert "take_profit_slippage_bps" not in isolated_body
         perps_client.portfolio.cancel_isolated_exit_triggers("ETH-PERP", kind="trailing")
+
+    @respx.mock
+    def test_set_isolated_sends_per_leg_slippage(self, perps_client: PerpsClient) -> None:
+        route = respx.put(f"{BASE}/margin/isolated/positions/ETH-PERP/exit_trigger").mock(
+            return_value=httpx.Response(
+                200,
+                json=_exit_trigger(
+                    ticker="ETH-PERP",
+                    stop_loss_slippage_amount="0.25",
+                    take_profit_slippage_bps=10,
+                ),
+            )
+        )
+        req = SetIsolatedExitTriggerRequest(
+            kind="bracket",
+            stop_loss_price=Decimal("50000.0000"),
+            stop_loss_slippage_amount=Decimal("0.25"),
+            take_profit_slippage_bps=10,
+        )
+        trig = perps_client.portfolio.set_isolated_exit_trigger("ETH-PERP", request=req)
+        body = json.loads(route.calls[0].request.content)
+        assert body["stop_loss_slippage_amount"] == "0.25"
+        assert body["take_profit_slippage_bps"] == 10
+        assert "stop_loss_slippage_bps" not in body
+        assert "take_profit_slippage_amount" not in body
+        assert trig.stop_loss_slippage_amount == Decimal("0.25")
+        assert trig.take_profit_slippage_bps == 10
 
     @respx.mock
     def test_set_cross_404(self, perps_client: PerpsClient) -> None:
@@ -726,6 +821,72 @@ class TestExitTriggers:
         )
         resp = await async_perps_client.portfolio.cross_exit_triggers("BTC-PERP")
         assert resp.exit_triggers[0].kind == "bracket"
+        assert resp.exit_triggers[0].stop_loss_slippage_amount is None
+        assert resp.exit_triggers[0].take_profit_slippage_bps is None
+        await async_perps_client.close()
+
+    @respx.mock
+    async def test_async_set_cross_sends_per_leg_slippage(
+        self, async_perps_client: AsyncPerpsClient
+    ) -> None:
+        route = respx.put(f"{BASE}/margin/cross/positions/BTC-PERP/exit_trigger").mock(
+            return_value=httpx.Response(
+                200,
+                json=_exit_trigger(stop_loss_slippage_bps=0),
+            )
+        )
+        req = SetCrossExitTriggerRequest(
+            kind="bracket",
+            stop_loss_price=Decimal("50000.0000"),
+            stop_loss_slippage_bps=0,
+        )
+        trig = await async_perps_client.portfolio.set_cross_exit_trigger(
+            "BTC-PERP", request=req
+        )
+        body = json.loads(route.calls[0].request.content)
+        assert body["stop_loss_slippage_bps"] == 0
+        assert "stop_loss_slippage_amount" not in body
+        assert trig.stop_loss_slippage_bps == 0
+        await async_perps_client.close()
+
+    @respx.mock
+    async def test_async_update_cross_sends_per_leg_slippage(
+        self, async_perps_client: AsyncPerpsClient
+    ) -> None:
+        route = respx.put(
+            f"{BASE}/margin/cross/positions/BTC-PERP/exit_trigger/trg-1"
+        ).mock(
+            return_value=httpx.Response(
+                200,
+                json=_exit_trigger(take_profit_slippage_amount="1.00"),
+            )
+        )
+        req = UpdateExitTriggerRequest(take_profit_slippage_amount=Decimal("1.00"))
+        trig = await async_perps_client.portfolio.update_cross_exit_trigger(
+            "BTC-PERP", "trg-1", request=req
+        )
+        body = json.loads(route.calls[0].request.content)
+        assert body == {"take_profit_slippage_amount": "1.00"}
+        assert trig.take_profit_slippage_amount == Decimal("1.00")
+        await async_perps_client.close()
+
+    @respx.mock
+    async def test_async_set_isolated_sends_per_leg_slippage(
+        self, async_perps_client: AsyncPerpsClient
+    ) -> None:
+        route = respx.put(f"{BASE}/margin/isolated/positions/ETH-PERP/exit_trigger").mock(
+            return_value=httpx.Response(
+                200,
+                json=_exit_trigger(ticker="ETH-PERP", take_profit_slippage_bps=9999),
+            )
+        )
+        req = SetIsolatedExitTriggerRequest(take_profit_slippage_bps=9999)
+        trig = await async_perps_client.portfolio.set_isolated_exit_trigger(
+            "ETH-PERP", request=req
+        )
+        body = json.loads(route.calls[0].request.content)
+        assert body == {"take_profit_slippage_bps": 9999}
+        assert trig.take_profit_slippage_bps == 9999
         await async_perps_client.close()
 
     @pytest.mark.parametrize(
@@ -779,6 +940,92 @@ class TestExitTriggers:
         )
         assert ok.stop_loss_price == Decimal("50000.0000")
         assert ok.take_profit_price == Decimal("70000.0000")
+
+    @pytest.mark.parametrize(
+        "model",
+        [
+            SetCrossExitTriggerRequest,
+            SetIsolatedExitTriggerRequest,
+            UpdateExitTriggerRequest,
+        ],
+    )
+    @pytest.mark.parametrize("field", ["stop_loss_slippage_bps", "take_profit_slippage_bps"])
+    @pytest.mark.parametrize("bad", [-1, 10000])
+    def test_slippage_bps_rejects_out_of_range(
+        self,
+        model: (
+            type[SetCrossExitTriggerRequest]
+            | type[SetIsolatedExitTriggerRequest]
+            | type[UpdateExitTriggerRequest]
+        ),
+        field: str,
+        bad: int,
+    ) -> None:
+        with pytest.raises(ValidationError):
+            model(**{field: bad})
+
+    @pytest.mark.parametrize(
+        "model",
+        [
+            SetCrossExitTriggerRequest,
+            SetIsolatedExitTriggerRequest,
+            UpdateExitTriggerRequest,
+        ],
+    )
+    def test_slippage_bps_zero_and_9999_ok(
+        self,
+        model: (
+            type[SetCrossExitTriggerRequest]
+            | type[SetIsolatedExitTriggerRequest]
+            | type[UpdateExitTriggerRequest]
+        ),
+    ) -> None:
+        zero = model(stop_loss_slippage_bps=0, take_profit_slippage_bps=0)
+        assert zero.stop_loss_slippage_bps == 0
+        assert zero.take_profit_slippage_bps == 0
+        cap = model(stop_loss_slippage_bps=9999, take_profit_slippage_bps=9999)
+        assert cap.stop_loss_slippage_bps == 9999
+        assert cap.take_profit_slippage_bps == 9999
+
+    @pytest.mark.parametrize(
+        "model",
+        [
+            SetCrossExitTriggerRequest,
+            SetIsolatedExitTriggerRequest,
+            UpdateExitTriggerRequest,
+        ],
+    )
+    def test_slippage_rejects_unknown_field(
+        self,
+        model: (
+            type[SetCrossExitTriggerRequest]
+            | type[SetIsolatedExitTriggerRequest]
+            | type[UpdateExitTriggerRequest]
+        ),
+    ) -> None:
+        with pytest.raises(ValidationError):
+            model(ghost="x")  # type: ignore[call-arg]
+
+    def test_exit_trigger_omitted_slippage_is_none(self) -> None:
+        trig = ExitTrigger.model_validate(_exit_trigger())
+        assert trig.stop_loss_slippage_amount is None
+        assert trig.stop_loss_slippage_bps is None
+        assert trig.take_profit_slippage_amount is None
+        assert trig.take_profit_slippage_bps is None
+
+    def test_exit_trigger_parses_per_leg_slippage(self) -> None:
+        trig = ExitTrigger.model_validate(
+            _exit_trigger(
+                stop_loss_slippage_amount="0.50",
+                stop_loss_slippage_bps=25,
+                take_profit_slippage_amount="1.00",
+                take_profit_slippage_bps=50,
+            )
+        )
+        assert trig.stop_loss_slippage_amount == Decimal("0.50")
+        assert trig.stop_loss_slippage_bps == 25
+        assert trig.take_profit_slippage_amount == Decimal("1.00")
+        assert trig.take_profit_slippage_bps == 50
 
 
 class TestSubaccountType:

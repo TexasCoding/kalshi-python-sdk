@@ -370,6 +370,8 @@ class AttachedEventContractExitTrigger(BaseModel):
     """
 
     slippage: EventContractExitSlippage | None = None
+    stop_loss_slippage: EventContractExitSlippage | None = None
+    take_profit_slippage: EventContractExitSlippage | None = None
     stop_loss_price: DollarDecimal | None = Field(
         default=None,
         validation_alias=AliasChoices("stop_loss_price_dollars", "stop_loss_price"),
@@ -393,6 +395,8 @@ class SetEventContractExitTriggerRequest(BaseModel):
     """
 
     slippage: EventContractExitSlippage | None = None
+    stop_loss_slippage: EventContractExitSlippage | None = None
+    take_profit_slippage: EventContractExitSlippage | None = None
     kind: EventContractExitKindLiteral | None = None
     stop_loss_price: DollarDecimal | None = Field(
         default=None,
@@ -420,6 +424,8 @@ class EventContractExitTrigger(BaseModel):
     """A take-profit / stop-loss bracket on an event-contract position.
 
     ``side`` is the outcome the position holds. Prices are YES prices.
+    ``slippage`` is deprecated upstream in favour of ``stop_loss_slippage``
+    and ``take_profit_slippage``.
     """
 
     id: str
@@ -431,6 +437,8 @@ class EventContractExitTrigger(BaseModel):
     created_time: AwareDatetime
     updated_time: AwareDatetime
     slippage: EventContractExitSlippage | None = None
+    stop_loss_slippage: EventContractExitSlippage | None = None
+    take_profit_slippage: EventContractExitSlippage | None = None
     stop_loss_price: DollarDecimal | None = Field(
         default=None,
         validation_alias=AliasChoices("stop_loss_price_dollars", "stop_loss_price"),
