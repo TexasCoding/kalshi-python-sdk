@@ -28,7 +28,10 @@ from kalshi.models.orders import (
     CreateOrderWithExitTriggerRequest,
     DecreaseOrderV2Request,
 )
-from kalshi.models.portfolio import AttachedEventContractExitTrigger
+from kalshi.models.portfolio import (
+    AttachedEventContractExitTrigger,
+    EventContractExitSlippage,
+)
 from kalshi.resources.orders import OrdersResource
 from tests._model_fixtures import fill_dict, order_dict
 
@@ -1237,6 +1240,45 @@ class TestCreateOrderWithExitTrigger:
         assert isinstance(body["exit_trigger"]["stop_loss_price"], str)
         assert body["price"] == "0.50"
         assert "stop_loss_price_dollars" not in body["exit_trigger"]
+        assert "stop_loss_slippage" not in body["exit_trigger"]
+        assert "take_profit_slippage" not in body["exit_trigger"]
+
+    @respx.mock
+    def test_exit_trigger_serializes_per_leg_slippage(self, orders: OrdersResource) -> None:
+        route = respx.post(
+            "https://test.kalshi.com/trade-api/v2/portfolio/events/orders/with_exit_trigger",
+        ).mock(
+            return_value=httpx.Response(
+                201,
+                json={
+                    "order_id": "ord-v2-1",
+                    "client_order_id": "cli-1",
+                    "fill_count": "0",
+                    "remaining_count": "10",
+                    "ts_ms": 1700000000000,
+                },
+            )
+        )
+        orders.create_with_exit_trigger(
+            request=_exit_order(
+                stop_loss_price=Decimal("0.5600"),
+                stop_loss_slippage=EventContractExitSlippage(unit="cents", value=5),
+            ),
+        )
+        body = json.loads(route.calls[0].request.content)
+        assert body["exit_trigger"] == {
+            "stop_loss_price": "0.5600",
+            "stop_loss_slippage": {"unit": "cents", "value": 5},
+        }
+
+    def test_exit_trigger_slippage_edge_zero_and_bps_9999(self) -> None:
+        dumped = _exit_order(
+            stop_loss_price=Decimal("0.5600"),
+            stop_loss_slippage=EventContractExitSlippage(unit="cents", value=0),
+            take_profit_slippage=EventContractExitSlippage(unit="bps", value=9999),
+        ).model_dump(exclude_none=True, by_alias=True, mode="json")
+        assert dumped["exit_trigger"]["stop_loss_slippage"] == {"unit": "cents", "value": 0}
+        assert dumped["exit_trigger"]["take_profit_slippage"] == {"unit": "bps", "value": 9999}
 
     @respx.mock
     def test_server_400_and_409(self, orders: OrdersResource) -> None:

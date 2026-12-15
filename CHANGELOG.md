@@ -2,6 +2,34 @@
 
 All notable changes to kalshi-sdk will be documented in this file.
 
+## 22.24.0 — 2026-12-15
+
+Reconciles nightly spec drift (#608) and weekly spec sync (#607). Additive
+only. No breaking changes. Synced OpenAPI 3.40.0 (149 operations) /
+AsyncAPI / perps specs.
+
+### Added
+
+- Core event-contract exit triggers: optional per-leg
+  **`stop_loss_slippage`** / **`take_profit_slippage`**
+  (`EventContractExitSlippage`) on `AttachedEventContractExitTrigger`,
+  `SetEventContractExitTriggerRequest`, and `EventContractExitTrigger`.
+- Perps exit triggers: optional per-leg **`stop_loss_slippage_amount`** /
+  **`take_profit_slippage_amount`** (`DollarDecimal`) and
+  **`stop_loss_slippage_bps`** / **`take_profit_slippage_bps`** (0–9999)
+  on `SetCrossExitTriggerRequest`, `SetIsolatedExitTriggerRequest`,
+  `UpdateExitTriggerRequest`, and `ExitTrigger`. (Closes #608, #607).
+
+### Changed
+
+- Core `EventContractExitTrigger.slippage` is deprecated upstream in
+  favour of the per-leg fields. The SDK keeps the field and does not
+  emit a deprecation warning.
+
+### Docs
+
+- Event-contract and perps exit-trigger per-leg slippage.
+
 ## 22.23.0 — 2026-12-12
 
 Reconciles nightly spec drift (#605). Additive only. No breaking changes.

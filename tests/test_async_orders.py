@@ -27,7 +27,10 @@ from kalshi.models.orders import (
     CreateOrderWithExitTriggerRequest,
     DecreaseOrderV2Request,
 )
-from kalshi.models.portfolio import AttachedEventContractExitTrigger
+from kalshi.models.portfolio import (
+    AttachedEventContractExitTrigger,
+    EventContractExitSlippage,
+)
 from kalshi.resources.orders import AsyncOrdersResource
 from tests._model_fixtures import fill_dict, order_dict
 
@@ -1022,6 +1025,47 @@ class TestAsyncCreateOrderWithExitTrigger:
         assert result.order_id == "ord-v2-1"
         body = json.loads(route.calls[0].request.content)
         assert body["exit_trigger"]["take_profit_price"] == "0.8000"
+        assert "stop_loss_slippage" not in body["exit_trigger"]
+        assert "take_profit_slippage" not in body["exit_trigger"]
+
+    @respx.mock
+    @pytest.mark.asyncio
+    async def test_exit_trigger_serializes_per_leg_slippage(
+        self, orders: AsyncOrdersResource
+    ) -> None:
+        route = respx.post(
+            "https://test.kalshi.com/trade-api/v2/portfolio/events/orders/with_exit_trigger",
+        ).mock(
+            return_value=httpx.Response(
+                201,
+                json={
+                    "order_id": "ord-v2-1",
+                    "fill_count": "0",
+                    "remaining_count": "10",
+                    "ts_ms": 1,
+                },
+            )
+        )
+        await orders.create_with_exit_trigger(
+            request=CreateOrderWithExitTriggerRequest(
+                ticker="MKT-A",
+                client_order_id="cli-1",
+                side="bid",
+                count=Decimal("10"),
+                price=Decimal("0.50"),
+                time_in_force="good_till_canceled",
+                self_trade_prevention_type="taker_at_cross",
+                exit_trigger=AttachedEventContractExitTrigger(
+                    stop_loss_price=Decimal("0.5600"),
+                    stop_loss_slippage=EventContractExitSlippage(unit="cents", value=5),
+                ),
+            ),
+        )
+        body = json.loads(route.calls[0].request.content)
+        assert body["exit_trigger"] == {
+            "stop_loss_price": "0.5600",
+            "stop_loss_slippage": {"unit": "cents", "value": 5},
+        }
 
     @respx.mock
     @pytest.mark.asyncio

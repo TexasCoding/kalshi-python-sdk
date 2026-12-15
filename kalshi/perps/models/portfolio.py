@@ -202,6 +202,10 @@ class ExitTrigger(BaseModel):
     take_profit_price: DollarDecimal | None = None
     trail_amount: DollarDecimal | None = None
     trail_bps: int | None = None
+    stop_loss_slippage_amount: DollarDecimal | None = None
+    stop_loss_slippage_bps: int | None = None
+    take_profit_slippage_amount: DollarDecimal | None = None
+    take_profit_slippage_bps: int | None = None
     watermark_price: DollarDecimal | None = None
     effective_stop_price: DollarDecimal | None = None
 
@@ -244,6 +248,10 @@ class SetCrossExitTriggerRequest(BaseModel):
     )
     trail_amount: DollarDecimal | None = None
     trail_bps: int | None = Field(default=None, ge=1, le=9999)
+    stop_loss_slippage_amount: DollarDecimal | None = None
+    stop_loss_slippage_bps: int | None = Field(default=None, ge=0, le=9999)
+    take_profit_slippage_amount: DollarDecimal | None = None
+    take_profit_slippage_bps: int | None = Field(default=None, ge=0, le=9999)
 
     model_config = {"extra": "forbid"}
 
@@ -270,6 +278,10 @@ class SetIsolatedExitTriggerRequest(BaseModel):
     )
     trail_amount: DollarDecimal | None = None
     trail_bps: int | None = Field(default=None, ge=1, le=9999)
+    stop_loss_slippage_amount: DollarDecimal | None = None
+    stop_loss_slippage_bps: int | None = Field(default=None, ge=0, le=9999)
+    take_profit_slippage_amount: DollarDecimal | None = None
+    take_profit_slippage_bps: int | None = Field(default=None, ge=0, le=9999)
 
     model_config = {"extra": "forbid"}
 
@@ -293,5 +305,9 @@ class UpdateExitTriggerRequest(BaseModel):
             "Must be strictly positive when supplied."
         ),
     )
+    stop_loss_slippage_amount: DollarDecimal | None = None
+    stop_loss_slippage_bps: int | None = Field(default=None, ge=0, le=9999)
+    take_profit_slippage_amount: DollarDecimal | None = None
+    take_profit_slippage_bps: int | None = Field(default=None, ge=0, le=9999)
 
     model_config = {"extra": "forbid"}
