@@ -272,10 +272,20 @@ perps.portfolio.cancel_cross_exit_trigger("BTC-PERP", trig.id)
   `exchange_index`.
 - **Trading schedule** (since the v3.25.0 spec sync / SDK v7.1.0) — `MarginMarket`
   carries a **required** `schedule` key typed `MarginMarketSchedule | None`.
-  `None` means the market trades 24/7. When present, `MarginMarketSchedule` has
-  `is_open: bool` plus `next_close_ts` / `next_open_ts` (`int | None`, Unix
-  epoch **seconds**): `next_close_ts` is null while closed, `next_open_ts` is
-  null while open.
+  `None` means the market trades 24/7, except while a 24/7 market is in a
+  pre-open session, halted, or waiting for its first open and the pre-open
+  data could be read. When present, `MarginMarketSchedule` has `is_open: bool`
+  plus `next_close_ts` / `next_open_ts` (`int | None`, Unix epoch **seconds**):
+  `next_close_ts` is null while closed, `next_open_ts` is null while open.
+  Optional `is_pre_open` (`bool | None`) is whether pre-open order rules apply
+  now; `next_pre_open_ts` (`int | None`) is the start of the next pre-open
+  session in seconds (null once started or when none is scheduled);
+  `pre_open` is a `MarginMarketPreOpen` (`start_ts` / `end_ts` seconds,
+  `reference_width_bps` / `top_of_book_width_bps`, 0 when no band) or `None`.
+  The spec marks those three required; the SDK keeps them optional so older
+  payloads still parse.
+- **Market image** — optional `MarginMarket.image_url` (`str | None`), omitted
+  when the market has no image.
 - **Subaccounts** (since the v3.21.0 spec sync) — `MarginPosition` (the
   `portfolio.positions()` rows) carries a **required** `subaccount` (`int`)
   identifying which subaccount holds the position (0 for primary, 1–63 for
@@ -401,10 +411,15 @@ applied split / final-settlement / ticker-change notices (cash actions are
 REST-only); subscribe with `session.subscribe(channel="corporate_actions")`.
 Upcoming and recent notices are listed by `margin.corporate_actions()`.
 `subscribe_market_lifecycle()` yields `MarginMarketLifecycleV2Message` for
-activation and deactivation of every margin market (`event_type` is
-`activated` or `deactivated`). `is_deactivated` is true when trading is
-paused because the market is halted or outside its trading hours. Ticker
-filters are not supported on that channel.
+deactivation, pre-open, and activation of every margin market (`event_type`
+is `activated` or `deactivated`). The channel sends nothing when a market is
+finally settled. `is_deactivated` is true when trading is paused because the
+market is halted, outside its trading hours, waiting for its first open, or
+past its close time. Optional `is_pre_open` (`bool | None`; spec-required,
+kept optional so older frames still parse) is true while a pre-open session
+applies; `pre_open` (`MarginMarketLifecyclePreOpen | None`) carries
+`start_ts_ms` / `end_ts_ms` (epoch milliseconds) while `is_pre_open` is true
+and is omitted otherwise. Ticker filters are not supported on that channel.
 `subscribe_exchange_status()` yields `MarginExchangeStatusMessage` when
 trading is paused or resumed exchange-wide, or when the exchange status
 changes. Trading messages carry `trading_active`; exchange status messages
@@ -530,13 +545,35 @@ Each `AssetClassSettlementEstimate` exposes optional
 `omitted_subtrader_count` / `group_breakdowns` / `omitted_group_count`.
 `MaintenanceMarginDetail` may include `margin_group_id`.
 
-Subtrader groups — margined as one netted portfolio:
+Subtrader groups — margined as one netted portfolio. FCM members use
+`/fcm/margin/subtrader_groups`; self-clearing members use the matching
+`list_self_clearing_subtrader_groups` / `create_self_clearing_subtrader_group`
+/ `update_self_clearing_subtrader_group` / `delete_self_clearing_subtrader_group`
+methods on `/margin/subtrader_groups` (own subaccounts, primary and numbered
+1-63). Optional `name` (max 128 characters) is sent when set; surrounding
+spaces are trimmed by the server and a non-empty name must be unique among
+the member's groups (409 Conflict on duplicate). Update is a full
+replacement: omitting `name` **clears** the group's name, so resend the
+current name to keep it.
 
 ```python
 groups = klear.margin.list_subtrader_groups()
-created = klear.margin.create_subtrader_group(subtrader_ids=["st-a", "st-b"])
-klear.margin.update_subtrader_group(created.group_id, subtrader_ids=["st-a", "st-c"])
+created = klear.margin.create_subtrader_group(
+    subtrader_ids=["st-a", "st-b"], name="desk"
+)
+klear.margin.update_subtrader_group(
+    created.group_id, subtrader_ids=["st-a", "st-c"], name="desk"
+)
 klear.margin.delete_subtrader_group(created.group_id)
+
+own = klear.margin.list_self_clearing_subtrader_groups()
+own_created = klear.margin.create_self_clearing_subtrader_group(
+    subtrader_ids=["1", "2"], name="own-desk"
+)
+klear.margin.update_self_clearing_subtrader_group(
+    own_created.group_id, subtrader_ids=["1", "3"], name="own-desk"
+)
+klear.margin.delete_self_clearing_subtrader_group(own_created.group_id)
 ```
 
 Money fields on the Klear margin schemas are integer **centicents** (`1 USD =

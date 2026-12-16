@@ -40,6 +40,7 @@ from kalshi.perps.ws.models.exchange_status import (
 )
 from kalshi.perps.ws.models.fill import MarginFillMessage, MarginFillPayload
 from kalshi.perps.ws.models.market_lifecycle import (
+    MarginMarketLifecyclePreOpen,
     MarginMarketLifecycleV2Message,
     MarginMarketLifecycleV2Payload,
 )
@@ -74,6 +75,7 @@ __all__ = [
     "MarginFillMessage",
     "MarginFillPayload",
     "MarginMarketLifecycleEventType",
+    "MarginMarketLifecyclePreOpen",
     "MarginMarketLifecycleV2Message",
     "MarginMarketLifecycleV2Payload",
     "MarginOrderbookDeltaMessage",

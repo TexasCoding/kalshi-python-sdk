@@ -567,12 +567,16 @@ class MarginSubtraderGroup(BaseModel):
 
     group_id: str
     member_subtrader_ids: NullableList[str]
+    # Spec marks name required; the SDK keeps it optional so older
+    # payloads still validate (added 2026-12-16, older payloads omit it).
+    # Empty string for a group without a name.
+    name: str | None = None
 
     model_config = {"extra": "allow"}
 
 
 class GetMarginSubtraderGroupsResponse(BaseModel):
-    """Response from GET /fcm/margin/subtrader_groups."""
+    """Response from GET /fcm/margin/subtrader_groups and GET /margin/subtrader_groups."""
 
     groups: NullableList[MarginSubtraderGroup]
 
@@ -580,19 +584,23 @@ class GetMarginSubtraderGroupsResponse(BaseModel):
 
 
 class CreateMarginSubtraderGroupRequest(BaseModel):
-    """Body for POST /fcm/margin/subtrader_groups.
+    """Body for POST /fcm/margin/subtrader_groups and POST /margin/subtrader_groups.
 
     ``subtrader_ids`` must be non-empty; members must not already belong to
     another group. Grouped subtraders are margined as one netted portfolio.
+    Optional ``name``: surrounding spaces are trimmed by the server; a
+    non-empty name must be unique among the member's groups (409 Conflict
+    on duplicate).
     """
 
     subtrader_ids: list[str] = Field(min_length=1)
+    name: str | None = Field(default=None, max_length=128)
 
     model_config = {"extra": "forbid"}
 
 
 class CreateMarginSubtraderGroupResponse(BaseModel):
-    """Response from POST /fcm/margin/subtrader_groups."""
+    """Response from POST /fcm/margin/subtrader_groups and POST /margin/subtrader_groups."""
 
     group_id: str
 
@@ -600,12 +608,18 @@ class CreateMarginSubtraderGroupResponse(BaseModel):
 
 
 class UpdateMarginSubtraderGroupRequest(BaseModel):
-    """Body for PUT /fcm/margin/subtrader_groups/{group_id}.
+    """Body for PUT /fcm/margin/subtrader_groups/{group_id} and
+    PUT /margin/subtrader_groups/{group_id}.
 
-    Full replacement membership list (not a patch).
+    Full replacement membership list (not a patch). Optional ``name`` is
+    also a full replacement: omitting it CLEARS the group's name, so resend
+    the current name to keep it. Surrounding spaces are trimmed by the
+    server; a non-empty name must be unique among the member's groups
+    (409 Conflict on duplicate).
     """
 
     subtrader_ids: list[str] = Field(min_length=1)
+    name: str | None = Field(default=None, max_length=128)
 
     model_config = {"extra": "forbid"}
 

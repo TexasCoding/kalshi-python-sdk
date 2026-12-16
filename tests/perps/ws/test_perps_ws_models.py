@@ -29,6 +29,7 @@ from kalshi.perps.ws.models.exchange_status import (
 )
 from kalshi.perps.ws.models.fill import MarginFillMessage, MarginFillPayload
 from kalshi.perps.ws.models.market_lifecycle import (
+    MarginMarketLifecyclePreOpen,
     MarginMarketLifecycleV2Message,
     MarginMarketLifecycleV2Payload,
 )
@@ -739,6 +740,75 @@ class TestMarketLifecycle:
         assert msg.msg.market_ticker == "KXBTCPERP"
         assert msg.msg.event_type == "deactivated"
         assert msg.msg.is_deactivated is True
+        assert msg.msg.is_pre_open is False
+        assert msg.msg.pre_open is None
+
+    def test_parses_spec_pre_open_example(self) -> None:
+        spec = _load_spec()
+        example = spec["components"]["messages"]["marketLifecycleV2"]["examples"][1][
+            "payload"
+        ]
+        msg = MarginMarketLifecycleV2Message.model_validate(example)
+        assert msg.msg.market_ticker == "KXNVDAPERP"
+        assert msg.msg.is_deactivated is True
+        assert msg.msg.is_pre_open is True
+        assert isinstance(msg.msg.pre_open, MarginMarketLifecyclePreOpen)
+        assert msg.msg.pre_open.start_ts_ms == 1792000840000
+        assert msg.msg.pre_open.end_ts_ms == 1792000900000
+
+    def test_parses_spec_activated_example(self) -> None:
+        spec = _load_spec()
+        example = spec["components"]["messages"]["marketLifecycleV2"]["examples"][2][
+            "payload"
+        ]
+        msg = MarginMarketLifecycleV2Message.model_validate(example)
+        assert msg.msg.event_type == "activated"
+        assert msg.msg.is_deactivated is False
+        assert msg.msg.is_pre_open is False
+        assert msg.msg.pre_open is None
+
+    def test_parses_is_pre_open_true_with_pre_open(self) -> None:
+        msg = MarginMarketLifecycleV2Message.model_validate(
+            {
+                "type": "market_lifecycle_v2",
+                "sid": 13,
+                "seq": 5,
+                "msg": {
+                    "market_ticker": "KXNVDAPERP",
+                    "event_type": "deactivated",
+                    "is_deactivated": True,
+                    "is_pre_open": True,
+                    "pre_open": {
+                        "start_ts_ms": 1792000840000,
+                        "end_ts_ms": 1792000900000,
+                    },
+                },
+            }
+        )
+        assert msg.msg.is_pre_open is True
+        assert msg.msg.pre_open is not None
+        assert msg.msg.pre_open.start_ts_ms == 1792000840000
+        assert msg.msg.pre_open.end_ts_ms == 1792000900000
+
+    def test_legacy_frame_without_is_pre_open(self) -> None:
+        msg = MarginMarketLifecycleV2Message.model_validate(
+            {
+                "type": "market_lifecycle_v2",
+                "sid": 13,
+                "seq": 5,
+                "msg": {
+                    "market_ticker": "KXBTCPERP",
+                    "event_type": "activated",
+                    "is_deactivated": False,
+                },
+            }
+        )
+        assert msg.msg.is_pre_open is None
+        assert msg.msg.pre_open is None
+
+    def test_pre_open_missing_end_ts_ms_raises(self) -> None:
+        with pytest.raises(ValidationError):
+            MarginMarketLifecyclePreOpen.model_validate({"start_ts_ms": 1792000840000})
 
     def test_parses_activated_and_omitted_sending_ts(self) -> None:
         msg = MarginMarketLifecycleV2Message.model_validate(
