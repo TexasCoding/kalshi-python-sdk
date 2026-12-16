@@ -2207,6 +2207,39 @@ PERPS_SCM_METHOD_ENDPOINT_MAP: list[MethodEndpointEntry] = [
         path_template="/fcm/margin/subtrader_groups/{group_id}",
     ),
     MethodEndpointEntry(
+        sdk_method=(
+            "kalshi.perps.klear.resources.margin.MarginResource.list_self_clearing_subtrader_groups"
+        ),
+        http_method="GET",
+        path_template="/margin/subtrader_groups",
+    ),
+    MethodEndpointEntry(
+        sdk_method=(
+            "kalshi.perps.klear.resources.margin.MarginResource"
+            ".create_self_clearing_subtrader_group"
+        ),
+        http_method="POST",
+        path_template="/margin/subtrader_groups",
+        request_body_schema="#/components/schemas/CreateMarginSubtraderGroupRequest",
+    ),
+    MethodEndpointEntry(
+        sdk_method=(
+            "kalshi.perps.klear.resources.margin.MarginResource"
+            ".update_self_clearing_subtrader_group"
+        ),
+        http_method="PUT",
+        path_template="/margin/subtrader_groups/{group_id}",
+        request_body_schema="#/components/schemas/UpdateMarginSubtraderGroupRequest",
+    ),
+    MethodEndpointEntry(
+        sdk_method=(
+            "kalshi.perps.klear.resources.margin.MarginResource"
+            ".delete_self_clearing_subtrader_group"
+        ),
+        http_method="DELETE",
+        path_template="/margin/subtrader_groups/{group_id}",
+    ),
+    MethodEndpointEntry(
         sdk_method="kalshi.perps.klear.resources.margin.MarginResource.settlement_prices",
         http_method="GET",
         path_template="/margin/settlement_prices",
@@ -2307,6 +2340,49 @@ PERPS_EXCLUSIONS: dict[tuple[str, str], Exclusion] = {
             "spec adds reporting_contract_size as required (2026-12-10); the SDK "
             "keeps it optional (None when absent) so older payloads that omit it "
             "still validate and the change ships as a minor release (22.22.0)."
+        ),
+        kind="server_omits_despite_required",
+    ),
+    ("kalshi.perps.models.markets.MarginMarketSchedule", "is_pre_open"): Exclusion(
+        reason=(
+            "spec adds is_pre_open as required (2026-12-16); the SDK keeps it "
+            "optional (None when absent) so older payloads that omit it still "
+            "validate and the change ships as a minor release (22.25.0)."
+        ),
+        kind="server_omits_despite_required",
+    ),
+    ("kalshi.perps.models.markets.MarginMarketSchedule", "next_pre_open_ts"): Exclusion(
+        reason=(
+            "spec adds next_pre_open_ts as required (2026-12-16); the SDK keeps it "
+            "optional (None when absent) so older payloads that omit it still "
+            "validate and the change ships as a minor release (22.25.0)."
+        ),
+        kind="server_omits_despite_required",
+    ),
+    ("kalshi.perps.models.markets.MarginMarketSchedule", "pre_open"): Exclusion(
+        reason=(
+            "spec adds pre_open as required (2026-12-16); the SDK keeps it "
+            "optional (None when absent) so older payloads that omit it still "
+            "validate and the change ships as a minor release (22.25.0)."
+        ),
+        kind="server_omits_despite_required",
+    ),
+    (
+        "kalshi.perps.ws.models.market_lifecycle.MarginMarketLifecycleV2Payload",
+        "is_pre_open",
+    ): Exclusion(
+        reason=(
+            "spec adds is_pre_open as required (2026-12-16); the SDK keeps it "
+            "optional (None when absent) so older payloads that omit it still "
+            "validate and the change ships as a minor release (22.25.0)."
+        ),
+        kind="server_omits_despite_required",
+    ),
+    ("kalshi.perps.klear.models.margin.MarginSubtraderGroup", "name"): Exclusion(
+        reason=(
+            "spec adds name as required (2026-12-16); the SDK keeps it optional "
+            "(None when absent) so older payloads that omit it still validate "
+            "and the change ships as a minor release (22.25.0)."
         ),
         kind="server_omits_despite_required",
     ),

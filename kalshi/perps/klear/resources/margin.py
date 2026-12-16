@@ -28,7 +28,8 @@ authenticated with a **Bearer** token (not RSA-PSS):
   ``WithdrawSettlementBalanceRequest`` body; NOT retried (POST).
 - ``settlement_balance_withdrawal`` — ``GET /margin/settlement_balance_withdrawal``:
   withdrawal status by required ``id``.
-- Subtrader groups under ``/fcm/margin/subtrader_groups``.
+- Subtrader groups under ``/fcm/margin/subtrader_groups`` (FCM) and
+  ``/margin/subtrader_groups`` (self-clearing member's own subaccounts).
 
 The Klear resource base injects the ``Authorization: Bearer`` header on every
 request (NOT the RSA-PSS ``KALSHI-ACCESS-*`` signing used by the trade-api
@@ -710,16 +711,21 @@ class MarginResource(KlearSyncResource):
         *,
         request: CreateMarginSubtraderGroupRequest | None = None,
         subtrader_ids: list[str] | None = None,
+        name: str | None = None,
         extra_headers: dict[str, str] | None = None,
     ) -> CreateMarginSubtraderGroupResponse:
-        """``POST /fcm/margin/subtrader_groups`` — create a netted subtrader group."""
-        _check_request_exclusive(request, subtrader_ids=subtrader_ids)
+        """``POST /fcm/margin/subtrader_groups`` — create a netted subtrader group.
+
+        Optional ``name`` is sent when set. Surrounding spaces are trimmed by
+        the server; a non-empty name must be unique among the member's groups.
+        """
+        _check_request_exclusive(request, subtrader_ids=subtrader_ids, name=name)
         if request is None:
             if subtrader_ids is None:
                 raise TypeError(
                     "create_subtrader_group() requires `subtrader_ids` (or pass `request=...`)"
                 )
-            request = CreateMarginSubtraderGroupRequest(subtrader_ids=subtrader_ids)
+            request = CreateMarginSubtraderGroupRequest(subtrader_ids=subtrader_ids, name=name)
         data = self._post(
             "/fcm/margin/subtrader_groups",
             json=request.model_dump(exclude_none=True, by_alias=True, mode="json"),
@@ -733,16 +739,21 @@ class MarginResource(KlearSyncResource):
         *,
         request: UpdateMarginSubtraderGroupRequest | None = None,
         subtrader_ids: list[str] | None = None,
+        name: str | None = None,
         extra_headers: dict[str, str] | None = None,
     ) -> None:
-        """``PUT /fcm/margin/subtrader_groups/{group_id}`` — replace group membership."""
-        _check_request_exclusive(request, subtrader_ids=subtrader_ids)
+        """``PUT /fcm/margin/subtrader_groups/{group_id}`` — replace group membership.
+
+        Full replacement, including name: omit ``name`` to clear it; resend
+        the current name to keep it.
+        """
+        _check_request_exclusive(request, subtrader_ids=subtrader_ids, name=name)
         if request is None:
             if subtrader_ids is None:
                 raise TypeError(
                     "update_subtrader_group() requires `subtrader_ids` (or pass `request=...`)"
                 )
-            request = UpdateMarginSubtraderGroupRequest(subtrader_ids=subtrader_ids)
+            request = UpdateMarginSubtraderGroupRequest(subtrader_ids=subtrader_ids, name=name)
         self._put(
             f"/fcm/margin/subtrader_groups/{_seg(group_id, name='group_id')}",
             json=request.model_dump(exclude_none=True, by_alias=True, mode="json"),
@@ -755,6 +766,86 @@ class MarginResource(KlearSyncResource):
         """``DELETE /fcm/margin/subtrader_groups/{group_id}`` — delete a group."""
         self._delete(
             f"/fcm/margin/subtrader_groups/{_seg(group_id, name='group_id')}",
+            extra_headers=extra_headers,
+        )
+
+    def list_self_clearing_subtrader_groups(
+        self, *, extra_headers: dict[str, str] | None = None
+    ) -> GetMarginSubtraderGroupsResponse:
+        """``GET /margin/subtrader_groups``.
+
+        Self-clearing member's own subaccounts (primary and numbered 1-63).
+        """
+        data = self._get("/margin/subtrader_groups", extra_headers=extra_headers)
+        return GetMarginSubtraderGroupsResponse.model_validate(data)
+
+    def create_self_clearing_subtrader_group(
+        self,
+        *,
+        request: CreateMarginSubtraderGroupRequest | None = None,
+        subtrader_ids: list[str] | None = None,
+        name: str | None = None,
+        extra_headers: dict[str, str] | None = None,
+    ) -> CreateMarginSubtraderGroupResponse:
+        """``POST /margin/subtrader_groups``.
+
+        Self-clearing member's own subaccounts (primary and numbered 1-63).
+        Optional ``name`` is sent when set. Surrounding spaces are trimmed by
+        the server; a non-empty name must be unique among the member's groups.
+        """
+        _check_request_exclusive(request, subtrader_ids=subtrader_ids, name=name)
+        if request is None:
+            if subtrader_ids is None:
+                raise TypeError(
+                    "create_self_clearing_subtrader_group() requires `subtrader_ids` "
+                    "(or pass `request=...`)"
+                )
+            request = CreateMarginSubtraderGroupRequest(subtrader_ids=subtrader_ids, name=name)
+        data = self._post(
+            "/margin/subtrader_groups",
+            json=request.model_dump(exclude_none=True, by_alias=True, mode="json"),
+            extra_headers=extra_headers,
+        )
+        return CreateMarginSubtraderGroupResponse.model_validate(data)
+
+    def update_self_clearing_subtrader_group(
+        self,
+        group_id: str,
+        *,
+        request: UpdateMarginSubtraderGroupRequest | None = None,
+        subtrader_ids: list[str] | None = None,
+        name: str | None = None,
+        extra_headers: dict[str, str] | None = None,
+    ) -> None:
+        """``PUT /margin/subtrader_groups/{group_id}``.
+
+        Self-clearing member's own subaccounts (primary and numbered 1-63).
+        Full replacement, including name: omit ``name`` to clear it; resend
+        the current name to keep it.
+        """
+        _check_request_exclusive(request, subtrader_ids=subtrader_ids, name=name)
+        if request is None:
+            if subtrader_ids is None:
+                raise TypeError(
+                    "update_self_clearing_subtrader_group() requires `subtrader_ids` "
+                    "(or pass `request=...`)"
+                )
+            request = UpdateMarginSubtraderGroupRequest(subtrader_ids=subtrader_ids, name=name)
+        self._put(
+            f"/margin/subtrader_groups/{_seg(group_id, name='group_id')}",
+            json=request.model_dump(exclude_none=True, by_alias=True, mode="json"),
+            extra_headers=extra_headers,
+        )
+
+    def delete_self_clearing_subtrader_group(
+        self, group_id: str, *, extra_headers: dict[str, str] | None = None
+    ) -> None:
+        """``DELETE /margin/subtrader_groups/{group_id}``.
+
+        Self-clearing member's own subaccounts (primary and numbered 1-63).
+        """
+        self._delete(
+            f"/margin/subtrader_groups/{_seg(group_id, name='group_id')}",
             extra_headers=extra_headers,
         )
 
@@ -1331,16 +1422,17 @@ class AsyncMarginResource(KlearAsyncResource):
         *,
         request: CreateMarginSubtraderGroupRequest | None = None,
         subtrader_ids: list[str] | None = None,
+        name: str | None = None,
         extra_headers: dict[str, str] | None = None,
     ) -> CreateMarginSubtraderGroupResponse:
         """Async :meth:`MarginResource.create_subtrader_group`."""
-        _check_request_exclusive(request, subtrader_ids=subtrader_ids)
+        _check_request_exclusive(request, subtrader_ids=subtrader_ids, name=name)
         if request is None:
             if subtrader_ids is None:
                 raise TypeError(
                     "create_subtrader_group() requires `subtrader_ids` (or pass `request=...`)"
                 )
-            request = CreateMarginSubtraderGroupRequest(subtrader_ids=subtrader_ids)
+            request = CreateMarginSubtraderGroupRequest(subtrader_ids=subtrader_ids, name=name)
         data = await self._post(
             "/fcm/margin/subtrader_groups",
             json=request.model_dump(exclude_none=True, by_alias=True, mode="json"),
@@ -1354,16 +1446,17 @@ class AsyncMarginResource(KlearAsyncResource):
         *,
         request: UpdateMarginSubtraderGroupRequest | None = None,
         subtrader_ids: list[str] | None = None,
+        name: str | None = None,
         extra_headers: dict[str, str] | None = None,
     ) -> None:
         """Async :meth:`MarginResource.update_subtrader_group`."""
-        _check_request_exclusive(request, subtrader_ids=subtrader_ids)
+        _check_request_exclusive(request, subtrader_ids=subtrader_ids, name=name)
         if request is None:
             if subtrader_ids is None:
                 raise TypeError(
                     "update_subtrader_group() requires `subtrader_ids` (or pass `request=...`)"
                 )
-            request = UpdateMarginSubtraderGroupRequest(subtrader_ids=subtrader_ids)
+            request = UpdateMarginSubtraderGroupRequest(subtrader_ids=subtrader_ids, name=name)
         await self._put(
             f"/fcm/margin/subtrader_groups/{_seg(group_id, name='group_id')}",
             json=request.model_dump(exclude_none=True, by_alias=True, mode="json"),
@@ -1376,6 +1469,70 @@ class AsyncMarginResource(KlearAsyncResource):
         """Async :meth:`MarginResource.delete_subtrader_group`."""
         await self._delete(
             f"/fcm/margin/subtrader_groups/{_seg(group_id, name='group_id')}",
+            extra_headers=extra_headers,
+        )
+
+    async def list_self_clearing_subtrader_groups(
+        self, *, extra_headers: dict[str, str] | None = None
+    ) -> GetMarginSubtraderGroupsResponse:
+        """Async :meth:`MarginResource.list_self_clearing_subtrader_groups`."""
+        data = await self._get("/margin/subtrader_groups", extra_headers=extra_headers)
+        return GetMarginSubtraderGroupsResponse.model_validate(data)
+
+    async def create_self_clearing_subtrader_group(
+        self,
+        *,
+        request: CreateMarginSubtraderGroupRequest | None = None,
+        subtrader_ids: list[str] | None = None,
+        name: str | None = None,
+        extra_headers: dict[str, str] | None = None,
+    ) -> CreateMarginSubtraderGroupResponse:
+        """Async :meth:`MarginResource.create_self_clearing_subtrader_group`."""
+        _check_request_exclusive(request, subtrader_ids=subtrader_ids, name=name)
+        if request is None:
+            if subtrader_ids is None:
+                raise TypeError(
+                    "create_self_clearing_subtrader_group() requires `subtrader_ids` "
+                    "(or pass `request=...`)"
+                )
+            request = CreateMarginSubtraderGroupRequest(subtrader_ids=subtrader_ids, name=name)
+        data = await self._post(
+            "/margin/subtrader_groups",
+            json=request.model_dump(exclude_none=True, by_alias=True, mode="json"),
+            extra_headers=extra_headers,
+        )
+        return CreateMarginSubtraderGroupResponse.model_validate(data)
+
+    async def update_self_clearing_subtrader_group(
+        self,
+        group_id: str,
+        *,
+        request: UpdateMarginSubtraderGroupRequest | None = None,
+        subtrader_ids: list[str] | None = None,
+        name: str | None = None,
+        extra_headers: dict[str, str] | None = None,
+    ) -> None:
+        """Async :meth:`MarginResource.update_self_clearing_subtrader_group`."""
+        _check_request_exclusive(request, subtrader_ids=subtrader_ids, name=name)
+        if request is None:
+            if subtrader_ids is None:
+                raise TypeError(
+                    "update_self_clearing_subtrader_group() requires `subtrader_ids` "
+                    "(or pass `request=...`)"
+                )
+            request = UpdateMarginSubtraderGroupRequest(subtrader_ids=subtrader_ids, name=name)
+        await self._put(
+            f"/margin/subtrader_groups/{_seg(group_id, name='group_id')}",
+            json=request.model_dump(exclude_none=True, by_alias=True, mode="json"),
+            extra_headers=extra_headers,
+        )
+
+    async def delete_self_clearing_subtrader_group(
+        self, group_id: str, *, extra_headers: dict[str, str] | None = None
+    ) -> None:
+        """Async :meth:`MarginResource.delete_self_clearing_subtrader_group`."""
+        await self._delete(
+            f"/margin/subtrader_groups/{_seg(group_id, name='group_id')}",
             extra_headers=extra_headers,
         )
 

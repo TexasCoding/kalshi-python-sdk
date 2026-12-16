@@ -2,6 +2,57 @@
 
 All notable changes to kalshi-sdk will be documented in this file.
 
+## 22.25.0 — 2026-12-16
+
+Reconciles nightly spec drift (#610). Additive only. No breaking changes.
+Synced OpenAPI 3.41.0 (149 operations) / AsyncAPI / perps specs.
+
+### Added
+
+- Perps **`MarginMarket.image_url`** (`str | None`) — URL of a market image
+  such as the underlying asset's logo; omitted when the market has no image.
+- Perps **`MarginMarketPreOpen`** nested on **`MarginMarketSchedule.pre_open`**:
+  `start_ts` / `end_ts` (Unix seconds) and `reference_width_bps` /
+  `top_of_book_width_bps` (0 when no band). The nested object's four fields
+  are required when the object is present.
+- Perps **`MarginMarketSchedule.is_pre_open`**, **`next_pre_open_ts`**, and
+  **`pre_open`**. Spec-required; kept optional (`None` when absent) so older
+  payloads still parse. `schedule` may now be non-null for a 24/7 market in a
+  pre-open session, halted, or waiting for its first open.
+- Perps WS **`market_lifecycle_v2`**: optional **`is_pre_open`**
+  (`bool | None`; spec-required, kept optional so older frames still parse)
+  and **`pre_open`** (`MarginMarketLifecyclePreOpen | None` with
+  `start_ts_ms` / `end_ts_ms` epoch milliseconds). Channel now covers
+  pre-open notifications and sends nothing on final settlement.
+- Klear **`MarginSubtraderGroup.name`** (`str | None`; spec-required, kept
+  optional so older payloads still parse). Empty string for a group without
+  a name.
+- Optional **`name`** (max 128 characters) on
+  `CreateMarginSubtraderGroupRequest` / `UpdateMarginSubtraderGroupRequest`
+  and on `create_subtrader_group` / `update_subtrader_group` (sync + async).
+  Surrounding spaces are trimmed by the server; a non-empty name must be
+  unique among the member's groups (409 Conflict on duplicate). Update is a
+  full replacement: omitting `name` **clears** the group's name, so resend
+  the current name to keep it.
+- Klear self-clearing subtrader groups (sync + async) on
+  `/margin/subtrader_groups` (the `/fcm/margin/subtrader_groups` operations
+  are unchanged): `list_self_clearing_subtrader_groups`,
+  `create_self_clearing_subtrader_group`,
+  `update_self_clearing_subtrader_group`,
+  `delete_self_clearing_subtrader_group`. Own subaccounts, primary and
+  numbered 1-63. (Closes #610).
+
+### Changed
+
+- Core OpenAPI 3.40.0 → 3.41.0. Operations unchanged at 149 (148 mapped).
+- Perps SCM OpenAPI: +4 self-clearing subtrader-group operations (31 of 32
+  mapped). Still unimplemented: `GET /margin/large_trader_positions`.
+
+### Docs
+
+- Market schedule pre-open fields and `image_url`; WS lifecycle pre-open;
+  Klear self-clearing subtrader groups and the update-clears-name caveat.
+
 ## 22.24.0 — 2026-12-15
 
 Reconciles nightly spec drift (#608) and weekly spec sync (#607). Additive

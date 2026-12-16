@@ -3857,6 +3857,14 @@ components:
           description: >
             Asset class grouping for this market. New asset classes may be added
             over time. Omitted when the market has no assigned class.
+        image_url:
+          type: string
+          x-omitempty: true
+          x-go-type-skip-optional-pointer: true
+          description: >
+            URL of an image for this market, such as the logo of its
+            underlying asset. Omitted when the market has no image.
+          example: "https://assets.kalshi.com/app_casual/margin_images/2026-09-24/KXBTCPERP.webp"
         product_metadata:
           type: object
           additionalProperties: true
@@ -3964,15 +3972,18 @@ components:
     MarginMarketSchedule:
       type: object
       nullable: true
-      description: Current market trading schedule. Null for markets that trade 24/7.
+      description: Current market trading schedule. Null for markets that trade 24/7, except while one is in a pre-open session, halted or waiting for its first open, and the pre-open data could be read.
       required:
         - is_open
         - next_close_ts
         - next_open_ts
+        - is_pre_open
+        - next_pre_open_ts
+        - pre_open
       properties:
         is_open:
           type: boolean
-          description: Whether the market is currently open for trading.
+          description: Whether the market is currently open for trading. False while its trading hours keep it closed, and while it is in a pre-open session, halted or waiting for its first open, when the pre-open data is available.
         next_close_ts:
           type: integer
           format: int64
@@ -3982,7 +3993,44 @@ components:
           type: integer
           format: int64
           nullable: true
-          description: Unix timestamp in seconds for the next scheduled open. Null while open.
+          description: Unix timestamp in seconds for the next scheduled open. For a halted market in a pre-open session, the session's end or the market's first open, whichever is later, or the end of a scheduled closure that overlaps that time or follows it without a gap. For a market waiting for its first open in a pre-open session, that open or the end of such a closure. Null while open.
+        is_pre_open:
+          type: boolean
+          description: Whether pre-open order rules apply to the market now. Under them non-crossing limit orders that can rest, with or without an expiration, can be placed, amended and canceled but nothing executes. True while the market is in a pre-open session and is halted, waiting for its first open, or kept closed by its trading hours. False while the market is open, also when `pre_open` still describes a session the market entered that has not ended, and false when the pre-open data could not be read.
+        next_pre_open_ts:
+          type: integer
+          format: int64
+          nullable: true
+          description: Unix timestamp in seconds for the start of the next pre-open session. Null once the session has started and when none is scheduled.
+        pre_open:
+          $ref: '#/components/schemas/MarginMarketPreOpen'
+
+    MarginMarketPreOpen:
+      type: object
+      nullable: true
+      description: The pre-open session the market has entered, otherwise the earliest session scheduled for the market or its asset class that has not ended, shown until that session's end. That session may already be running while the market trades. Sessions scheduled for the market itself replace its asset class's sessions that have the same origin. A market enters a session only while it is not trading, which can be after `start_ts`. A session the market has entered runs to its end through a halt or the opening of its trading hours; a reopening of the market inside it, or a resume that would open it, is refused, and a resume at or after its end that lifts the market's last halt clears the halt. Trading still depends on the market's first open and its trading hours. `is_pre_open` says whether its order rules apply now. Null when none is scheduled or the pre-open data could not be read.
+      required:
+        - start_ts
+        - end_ts
+        - reference_width_bps
+        - top_of_book_width_bps
+      properties:
+        start_ts:
+          type: integer
+          format: int64
+          description: Unix timestamp in seconds for the start of the session.
+        end_ts:
+          type: integer
+          format: int64
+          description: Unix timestamp in seconds for the scheduled end of the session.
+        reference_width_bps:
+          type: integer
+          format: int64
+          description: The width of the pre-open session's price band around the reference price, in basis points of that reference price. How far above the reference price a bid may be priced during the session, and how far below it an ask. 5000 allows a bid up to one and a half times the reference price and an ask down to half of it. The exchange computes that reference price when the order arrives; it can differ from the market's `reference_price`. 0 when the market's asset class or current price grid has no such band. A non-zero width limits nothing while the market has no recent reference price.
+        top_of_book_width_bps:
+          type: integer
+          format: int64
+          description: The width of the pre-open session's price band around the top of book, in basis points of the opposite side's best price. At 5000 it caps a bid at one and a half times the best ask and floors an ask at half the best bid, each with at least 1,000 ticks of room. When the opposite side is empty the band is measured from the reference price instead. The width only limits the price, so an order inside it is still refused with `pre_open_cross` if it is at or through the best price on the other side. 0 when the market's asset class or current price grid has no such band.
 
     TickerPrice:
       type: object

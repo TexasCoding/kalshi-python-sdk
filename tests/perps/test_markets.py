@@ -23,6 +23,7 @@ from kalshi.perps.models.markets import (
     MarginHolidayWindow,
     MarginMarket,
     MarginMarketCandlestick,
+    MarginMarketPreOpen,
     MarginMarketSchedule,
     MarginMarketScheduleDetails,
     MarginOrderbook,
@@ -143,6 +144,10 @@ class TestList:
         assert m.schedule.is_open is True
         assert m.schedule.next_close_ts == 1_700_000_000
         assert m.schedule.next_open_ts is None
+        assert m.schedule.is_pre_open is None
+        assert m.schedule.next_pre_open_ts is None
+        assert m.schedule.pre_open is None
+        assert m.image_url is None
         assert m.exchange_index == 0
         assert m.market_version == 1
         assert m.funding_deadband == Decimal("0.0")
@@ -207,6 +212,77 @@ class TestList:
     def test_reporting_contract_size_rejects_non_numeric(self) -> None:
         with pytest.raises(TypeError, match="Cannot convert list to Decimal"):
             MarginMarket.model_validate(_market_dict(reporting_contract_size=["1.000000"]))
+
+    def test_image_url_parses(self) -> None:
+        m = MarginMarket.model_validate(
+            _market_dict(image_url="https://assets.kalshi.com/KXBTCPERP.webp")
+        )
+        assert m.image_url == "https://assets.kalshi.com/KXBTCPERP.webp"
+
+    def test_image_url_omitted(self) -> None:
+        assert MarginMarket.model_validate(_market_dict()).image_url is None
+
+    def test_schedule_pre_open_parses(self) -> None:
+        m = MarginMarket.model_validate(
+            _market_dict(
+                schedule={
+                    "is_open": False,
+                    "next_close_ts": None,
+                    "next_open_ts": 1_700_000_100,
+                    "is_pre_open": True,
+                    "next_pre_open_ts": None,
+                    "pre_open": {
+                        "start_ts": 1_700_000_000,
+                        "end_ts": 1_700_000_100,
+                        "reference_width_bps": 5000,
+                        "top_of_book_width_bps": 0,
+                    },
+                }
+            )
+        )
+        assert m.schedule is not None
+        assert m.schedule.is_pre_open is True
+        assert m.schedule.next_pre_open_ts is None
+        assert isinstance(m.schedule.pre_open, MarginMarketPreOpen)
+        assert m.schedule.pre_open.start_ts == 1_700_000_000
+        assert m.schedule.pre_open.end_ts == 1_700_000_100
+        assert m.schedule.pre_open.reference_width_bps == 5000
+        assert m.schedule.pre_open.top_of_book_width_bps == 0
+
+    def test_schedule_legacy_without_pre_open_fields(self) -> None:
+        m = MarginMarket.model_validate(_market_dict())
+        assert m.schedule is not None
+        assert m.schedule.is_pre_open is None
+        assert m.schedule.next_pre_open_ts is None
+        assert m.schedule.pre_open is None
+
+    def test_schedule_pre_open_null(self) -> None:
+        m = MarginMarket.model_validate(
+            _market_dict(
+                schedule={
+                    "is_open": True,
+                    "next_close_ts": 1_700_000_000,
+                    "next_open_ts": None,
+                    "is_pre_open": False,
+                    "next_pre_open_ts": 1_700_100_000,
+                    "pre_open": None,
+                }
+            )
+        )
+        assert m.schedule is not None
+        assert m.schedule.is_pre_open is False
+        assert m.schedule.next_pre_open_ts == 1_700_100_000
+        assert m.schedule.pre_open is None
+
+    def test_pre_open_missing_required_key_raises(self) -> None:
+        with pytest.raises(ValidationError):
+            MarginMarketPreOpen.model_validate(
+                {
+                    "start_ts": 1_700_000_000,
+                    "end_ts": 1_700_000_100,
+                    "reference_width_bps": 5000,
+                }
+            )
 
     def test_expiration_ts_and_taker_volumes_parse(self) -> None:
         m = MarginMarket.model_validate(

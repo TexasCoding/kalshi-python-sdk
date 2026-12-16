@@ -48,14 +48,37 @@ class TickerPrice(BaseModel):
     model_config = {"extra": "allow"}
 
 
+class MarginMarketPreOpen(BaseModel):
+    """Spec ``MarginMarketPreOpen`` — a pre-open session window.
+
+    The session the market has entered, or the earliest scheduled one that
+    has not yet ended. ``start_ts`` / ``end_ts`` are Unix epoch **seconds**.
+    ``reference_width_bps`` / ``top_of_book_width_bps`` are price-band widths
+    in basis points; 0 when the asset class or price grid has no such band.
+    """
+
+    start_ts: int
+    end_ts: int
+    reference_width_bps: int
+    top_of_book_width_bps: int
+
+    model_config = {"extra": "allow"}
+
+
 class MarginMarketSchedule(BaseModel):
     """Spec ``MarginMarketSchedule`` — current market trading hours.
 
     Nested under :class:`MarginMarket.schedule`. The whole object is
-    ``nullable: true`` (null for 24/7 markets); when present, ``is_open`` is
-    always set and the next open/close timestamps are Unix epoch **seconds**
+    ``nullable: true`` (null for 24/7 markets, except while one is in a
+    pre-open session, halted, or waiting for its first open and the
+    pre-open data could be read). When present, ``is_open`` is always set
+    and the next open/close timestamps are Unix epoch **seconds**
     (``int64``), null while the corresponding phase is active
     (``next_close_ts`` null while closed; ``next_open_ts`` null while open).
+    ``is_pre_open`` is whether pre-open order rules apply now.
+    ``next_pre_open_ts`` is the Unix-seconds start of the next pre-open
+    session (null once started or when none is scheduled). ``pre_open`` is that
+    session, or null.
     """
 
     is_open: bool
@@ -64,6 +87,11 @@ class MarginMarketSchedule(BaseModel):
     # nullable-value (no default) so required-drift stays aligned.
     next_close_ts: int | None
     next_open_ts: int | None
+    # Spec marks these required; the SDK keeps them optional so older
+    # payloads still validate (added 2026-12-16, older payloads omit them).
+    is_pre_open: bool | None = None
+    next_pre_open_ts: int | None = None
+    pre_open: MarginMarketPreOpen | None = None
 
     model_config = {"extra": "allow"}
 
@@ -206,6 +234,8 @@ class MarginMarket(BaseModel):
     reference_price: TickerPrice | None = None
     # Omitted when the market has no assigned class. New classes may appear over time.
     asset_class: str | None = None
+    # Omitted when the market has no image.
+    image_url: str | None = None
     product_metadata: dict[str, object] | None = None
 
     model_config = {"extra": "allow", "populate_by_name": True}

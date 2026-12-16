@@ -29,6 +29,7 @@ from pydantic import ValidationError
 
 from kalshi.errors import (
     KalshiAuthError,
+    KalshiConflictError,
     KalshiError,
     KalshiServerError,
     KalshiValidationError,
@@ -1347,6 +1348,7 @@ class TestSubtraderGroups:
         assert len(resp.groups) == 1
         assert resp.groups[0].group_id == "11111111-1111-1111-1111-111111111111"
         assert resp.groups[0].member_subtrader_ids == ["st-a", "st-b"]
+        assert resp.groups[0].name is None
         auth_klear_client.close()
 
     @respx.mock
@@ -1364,6 +1366,22 @@ class TestSubtraderGroups:
         auth_klear_client.close()
 
     @respx.mock
+    def test_create_sends_name_when_set(self, auth_klear_client: KlearClient) -> None:
+        route = respx.post(f"{BASE}/fcm/margin/subtrader_groups").mock(
+            return_value=httpx.Response(
+                200, json={"group_id": "22222222-2222-2222-2222-222222222222"}
+            )
+        )
+        auth_klear_client.margin.create_subtrader_group(
+            subtrader_ids=["st-a", "st-b"], name="desk"
+        )
+        assert json.loads(route.calls[0].request.content) == {
+            "subtrader_ids": ["st-a", "st-b"],
+            "name": "desk",
+        }
+        auth_klear_client.close()
+
+    @respx.mock
     def test_update_subtrader_group(self, auth_klear_client: KlearClient) -> None:
         gid = "33333333-3333-3333-3333-333333333333"
         route = respx.put(f"{BASE}/fcm/margin/subtrader_groups/{gid}").mock(
@@ -1371,6 +1389,21 @@ class TestSubtraderGroups:
         )
         auth_klear_client.margin.update_subtrader_group(gid, subtrader_ids=["st-c"])
         assert json.loads(route.calls[0].request.content) == {"subtrader_ids": ["st-c"]}
+        auth_klear_client.close()
+
+    @respx.mock
+    def test_update_sends_name_when_set(self, auth_klear_client: KlearClient) -> None:
+        gid = "33333333-3333-3333-3333-333333333333"
+        route = respx.put(f"{BASE}/fcm/margin/subtrader_groups/{gid}").mock(
+            return_value=httpx.Response(200, json={})
+        )
+        auth_klear_client.margin.update_subtrader_group(
+            gid, subtrader_ids=["st-c"], name="desk"
+        )
+        assert json.loads(route.calls[0].request.content) == {
+            "subtrader_ids": ["st-c"],
+            "name": "desk",
+        }
         auth_klear_client.close()
 
     @respx.mock
@@ -1393,6 +1426,295 @@ class TestSubtraderGroups:
 
         with pytest.raises(ValidationError):
             CreateMarginSubtraderGroupRequest(subtrader_ids=[])
+
+    def test_name_max_length(self) -> None:
+        from kalshi.perps.klear.models.margin import (
+            CreateMarginSubtraderGroupRequest,
+            UpdateMarginSubtraderGroupRequest,
+        )
+
+        CreateMarginSubtraderGroupRequest(subtrader_ids=["st-a"], name="x" * 128)
+        with pytest.raises(ValidationError):
+            CreateMarginSubtraderGroupRequest(subtrader_ids=["st-a"], name="x" * 129)
+        with pytest.raises(ValidationError):
+            UpdateMarginSubtraderGroupRequest(subtrader_ids=["st-a"], name="x" * 129)
+
+    def test_unknown_field_rejected(self) -> None:
+        from kalshi.perps.klear.models.margin import (
+            CreateMarginSubtraderGroupRequest,
+            UpdateMarginSubtraderGroupRequest,
+        )
+
+        with pytest.raises(ValidationError):
+            CreateMarginSubtraderGroupRequest(subtrader_ids=["st-a"], extra="nope")  # type: ignore[call-arg]
+        with pytest.raises(ValidationError):
+            UpdateMarginSubtraderGroupRequest(subtrader_ids=["st-a"], extra="nope")  # type: ignore[call-arg]
+
+    @respx.mock
+    @pytest.mark.asyncio
+    async def test_async_create_with_name(
+        self, auth_async_klear_client: AsyncKlearClient
+    ) -> None:
+        route = respx.post(f"{BASE}/fcm/margin/subtrader_groups").mock(
+            return_value=httpx.Response(
+                200, json={"group_id": "22222222-2222-2222-2222-222222222222"}
+            )
+        )
+        await auth_async_klear_client.margin.create_subtrader_group(
+            subtrader_ids=["st-a"], name="desk"
+        )
+        assert json.loads(route.calls[0].request.content) == {
+            "subtrader_ids": ["st-a"],
+            "name": "desk",
+        }
+        await auth_async_klear_client.close()
+
+    @respx.mock
+    @pytest.mark.asyncio
+    async def test_async_update_omits_name(
+        self, auth_async_klear_client: AsyncKlearClient
+    ) -> None:
+        gid = "33333333-3333-3333-3333-333333333333"
+        route = respx.put(f"{BASE}/fcm/margin/subtrader_groups/{gid}").mock(
+            return_value=httpx.Response(200, json={})
+        )
+        await auth_async_klear_client.margin.update_subtrader_group(
+            gid, subtrader_ids=["st-c"]
+        )
+        assert json.loads(route.calls[0].request.content) == {"subtrader_ids": ["st-c"]}
+        await auth_async_klear_client.close()
+
+
+class TestSelfClearingSubtraderGroups:
+    @respx.mock
+    def test_list(self, auth_klear_client: KlearClient) -> None:
+        respx.get(f"{BASE}/margin/subtrader_groups").mock(
+            return_value=httpx.Response(
+                200,
+                json={
+                    "groups": [
+                        {
+                            "group_id": "11111111-1111-1111-1111-111111111111",
+                            "member_subtrader_ids": ["st-a", "st-b"],
+                            "name": "desk",
+                        },
+                        {
+                            "group_id": "55555555-5555-5555-5555-555555555555",
+                            "member_subtrader_ids": ["st-c"],
+                        },
+                    ]
+                },
+            )
+        )
+        resp = auth_klear_client.margin.list_self_clearing_subtrader_groups()
+        assert len(resp.groups) == 2
+        assert resp.groups[0].name == "desk"
+        assert resp.groups[1].name is None
+        auth_klear_client.close()
+
+    @respx.mock
+    def test_create_with_name(self, auth_klear_client: KlearClient) -> None:
+        route = respx.post(f"{BASE}/margin/subtrader_groups").mock(
+            return_value=httpx.Response(
+                200, json={"group_id": "22222222-2222-2222-2222-222222222222"}
+            )
+        )
+        resp = auth_klear_client.margin.create_self_clearing_subtrader_group(
+            subtrader_ids=["st-a", "st-b"], name="desk"
+        )
+        assert resp.group_id == "22222222-2222-2222-2222-222222222222"
+        assert json.loads(route.calls[0].request.content) == {
+            "subtrader_ids": ["st-a", "st-b"],
+            "name": "desk",
+        }
+        auth_klear_client.close()
+
+    @respx.mock
+    def test_create_omits_name_when_unset(self, auth_klear_client: KlearClient) -> None:
+        route = respx.post(f"{BASE}/margin/subtrader_groups").mock(
+            return_value=httpx.Response(
+                200, json={"group_id": "22222222-2222-2222-2222-222222222222"}
+            )
+        )
+        auth_klear_client.margin.create_self_clearing_subtrader_group(
+            subtrader_ids=["st-a", "st-b"]
+        )
+        assert json.loads(route.calls[0].request.content) == {"subtrader_ids": ["st-a", "st-b"]}
+        auth_klear_client.close()
+
+    @respx.mock
+    def test_create_409(self, auth_klear_client: KlearClient) -> None:
+        respx.post(f"{BASE}/margin/subtrader_groups").mock(
+            return_value=httpx.Response(409, json={"error": {"code": "duplicate"}})
+        )
+        with pytest.raises(KalshiConflictError):
+            auth_klear_client.margin.create_self_clearing_subtrader_group(
+                subtrader_ids=["st-a"], name="desk"
+            )
+        auth_klear_client.close()
+
+    def test_create_requires_subtrader_ids(self, auth_klear_client: KlearClient) -> None:
+        with pytest.raises(TypeError, match="create_self_clearing_subtrader_group"):
+            auth_klear_client.margin.create_self_clearing_subtrader_group()
+        auth_klear_client.close()
+
+    def test_create_request_plus_kwargs_raises(self, auth_klear_client: KlearClient) -> None:
+        from kalshi.perps.klear.models.margin import CreateMarginSubtraderGroupRequest
+
+        with pytest.raises(TypeError, match=r"Pass either `request=\.\.\.` or"):
+            auth_klear_client.margin.create_self_clearing_subtrader_group(
+                request=CreateMarginSubtraderGroupRequest(subtrader_ids=["st-a"]),
+                subtrader_ids=["st-a"],
+            )
+        auth_klear_client.close()
+
+    @respx.mock
+    def test_update(self, auth_klear_client: KlearClient) -> None:
+        gid = "33333333-3333-3333-3333-333333333333"
+        route = respx.put(f"{BASE}/margin/subtrader_groups/{gid}").mock(
+            return_value=httpx.Response(200, json={})
+        )
+        result = auth_klear_client.margin.update_self_clearing_subtrader_group(
+            gid, subtrader_ids=["st-c"], name="desk"
+        )
+        assert result is None
+        assert json.loads(route.calls[0].request.content) == {
+            "subtrader_ids": ["st-c"],
+            "name": "desk",
+        }
+        auth_klear_client.close()
+
+    @respx.mock
+    def test_update_omits_name_when_unset(self, auth_klear_client: KlearClient) -> None:
+        gid = "33333333-3333-3333-3333-333333333333"
+        route = respx.put(f"{BASE}/margin/subtrader_groups/{gid}").mock(
+            return_value=httpx.Response(200, json={})
+        )
+        auth_klear_client.margin.update_self_clearing_subtrader_group(
+            gid, subtrader_ids=["st-c"]
+        )
+        assert json.loads(route.calls[0].request.content) == {"subtrader_ids": ["st-c"]}
+        auth_klear_client.close()
+
+    @respx.mock
+    def test_update_409(self, auth_klear_client: KlearClient) -> None:
+        gid = "33333333-3333-3333-3333-333333333333"
+        respx.put(f"{BASE}/margin/subtrader_groups/{gid}").mock(
+            return_value=httpx.Response(409, json={"error": {"code": "duplicate"}})
+        )
+        with pytest.raises(KalshiConflictError):
+            auth_klear_client.margin.update_self_clearing_subtrader_group(
+                gid, subtrader_ids=["st-c"], name="desk"
+            )
+        auth_klear_client.close()
+
+    def test_update_requires_subtrader_ids(self, auth_klear_client: KlearClient) -> None:
+        with pytest.raises(TypeError, match="update_self_clearing_subtrader_group"):
+            auth_klear_client.margin.update_self_clearing_subtrader_group("gid")
+        auth_klear_client.close()
+
+    def test_update_request_plus_kwargs_raises(self, auth_klear_client: KlearClient) -> None:
+        from kalshi.perps.klear.models.margin import UpdateMarginSubtraderGroupRequest
+
+        with pytest.raises(TypeError, match=r"Pass either `request=\.\.\.` or"):
+            auth_klear_client.margin.update_self_clearing_subtrader_group(
+                "gid",
+                request=UpdateMarginSubtraderGroupRequest(subtrader_ids=["st-a"]),
+                name="desk",
+            )
+        auth_klear_client.close()
+
+    @respx.mock
+    def test_delete_returns_none(self, auth_klear_client: KlearClient) -> None:
+        gid = "44444444-4444-4444-4444-444444444444"
+        route = respx.delete(f"{BASE}/margin/subtrader_groups/{gid}").mock(
+            return_value=httpx.Response(200, json={})
+        )
+        result = auth_klear_client.margin.delete_self_clearing_subtrader_group(gid)
+        assert result is None
+        assert route.called
+        auth_klear_client.close()
+
+    @respx.mock
+    def test_create_not_retried_on_503(self) -> None:
+        route = respx.post(f"{BASE}/margin/subtrader_groups").mock(
+            return_value=httpx.Response(503, json={"code": "x", "message": "down"})
+        )
+        client = KlearClient(
+            admin_user_id="test-admin",
+            access_token="test-token",
+            config=KlearConfig.demo(max_retries=3),
+        )
+        with pytest.raises(KalshiServerError):
+            client.margin.create_self_clearing_subtrader_group(subtrader_ids=["st-a"])
+        assert route.call_count == 1
+        client.close()
+
+    @respx.mock
+    @pytest.mark.asyncio
+    async def test_async_list(self, auth_async_klear_client: AsyncKlearClient) -> None:
+        respx.get(f"{BASE}/margin/subtrader_groups").mock(
+            return_value=httpx.Response(200, json={"groups": []})
+        )
+        resp = await auth_async_klear_client.margin.list_self_clearing_subtrader_groups()
+        assert resp.groups == []
+        await auth_async_klear_client.close()
+
+    @respx.mock
+    @pytest.mark.asyncio
+    async def test_async_create(self, auth_async_klear_client: AsyncKlearClient) -> None:
+        route = respx.post(f"{BASE}/margin/subtrader_groups").mock(
+            return_value=httpx.Response(
+                200, json={"group_id": "22222222-2222-2222-2222-222222222222"}
+            )
+        )
+        resp = await auth_async_klear_client.margin.create_self_clearing_subtrader_group(
+            subtrader_ids=["st-a"], name="desk"
+        )
+        assert resp.group_id == "22222222-2222-2222-2222-222222222222"
+        assert json.loads(route.calls[0].request.content) == {
+            "subtrader_ids": ["st-a"],
+            "name": "desk",
+        }
+        await auth_async_klear_client.close()
+
+    @respx.mock
+    @pytest.mark.asyncio
+    async def test_async_update(self, auth_async_klear_client: AsyncKlearClient) -> None:
+        gid = "33333333-3333-3333-3333-333333333333"
+        route = respx.put(f"{BASE}/margin/subtrader_groups/{gid}").mock(
+            return_value=httpx.Response(200, json={})
+        )
+        result = await auth_async_klear_client.margin.update_self_clearing_subtrader_group(
+            gid, subtrader_ids=["st-c"]
+        )
+        assert result is None
+        assert json.loads(route.calls[0].request.content) == {"subtrader_ids": ["st-c"]}
+        await auth_async_klear_client.close()
+
+    @respx.mock
+    @pytest.mark.asyncio
+    async def test_async_delete(self, auth_async_klear_client: AsyncKlearClient) -> None:
+        gid = "44444444-4444-4444-4444-444444444444"
+        route = respx.delete(f"{BASE}/margin/subtrader_groups/{gid}").mock(
+            return_value=httpx.Response(200, json={})
+        )
+        result = await auth_async_klear_client.margin.delete_self_clearing_subtrader_group(gid)
+        assert result is None
+        assert route.called
+        await auth_async_klear_client.close()
+
+    @respx.mock
+    @pytest.mark.asyncio
+    async def test_async_create_409(self, auth_async_klear_client: AsyncKlearClient) -> None:
+        respx.post(f"{BASE}/margin/subtrader_groups").mock(
+            return_value=httpx.Response(409, json={"error": {"code": "duplicate"}})
+        )
+        with pytest.raises(KalshiConflictError):
+            await auth_async_klear_client.margin.create_self_clearing_subtrader_group(
+                subtrader_ids=["st-a"], name="desk"
+            )
+        await auth_async_klear_client.close()
 
 
 class TestSettlementPrices:

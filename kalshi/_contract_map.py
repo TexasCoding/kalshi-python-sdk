@@ -958,6 +958,10 @@ PERPS_CONTRACT_MAP: list[ContractEntry] = [
         spec_schema="MarginMarket",
     ),
     ContractEntry(
+        sdk_model="kalshi.perps.models.markets.MarginMarketPreOpen",
+        spec_schema="MarginMarketPreOpen",
+    ),
+    ContractEntry(
         sdk_model="kalshi.perps.models.markets.MarginMarketSchedule",
         spec_schema="MarginMarketSchedule",
     ),
