@@ -101,8 +101,8 @@ Empty cron arrays mean continuous trading except for
 The margin order side is `bid` / `ask` (not the prediction API's `yes` / `no`).
 Order `price` is per contract, not per unit of the underlying.
 Orders create/cancel/decrease/amend are POSTs/DELETEs and are **never retried**.
-`orders.amend(..., price=)` is optional: omit it to keep the resting price.
-For an expiry-only amend, omit `price` and send the current total count. An
+`orders.amend(..., price=)` is required. Send the current price to keep it.
+For an expiry-only amend, send the current price and total count. An
 explicit `"0.0000"` is rejected. `orders.amend(..., expiration_time=)` is
 int64 Unix seconds: omit it to keep
 the current expiry, or pass `0` to clear it (good-till-canceled).

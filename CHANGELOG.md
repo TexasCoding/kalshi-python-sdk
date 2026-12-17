@@ -2,6 +2,33 @@
 
 All notable changes to kalshi-sdk will be documented in this file.
 
+## 23.0.0 — 2026-12-17
+
+Reconciles nightly spec drift (#612). **Breaking** for callers that omit
+`price` on `AmendOrderV2Request`, `AmendMarginOrderRequest`, or
+`perps.orders.amend(..., price=...)`. Synced OpenAPI 3.41.0 (149
+operations) / AsyncAPI / perps specs.
+
+### Breaking Changes
+
+- Core **`AmendOrderV2Request.price`** is required. Send both `price`
+  and `count` on every amend, even when one or both stay the same. Send
+  the current price to keep it. For an expiry-only amend, send the
+  current price and total count.
+- Perps **`AmendMarginOrderRequest.price`** and
+  **`perps.orders.amend(..., price=...)`** are required (same
+  semantics).
+
+### Added
+
+- Klear **`MarginReportTypeLiteral`** `"monthly_statement"` — PDF
+  statement for the calendar month, dated at the month's last day.
+
+### Docs
+
+- Amend `price` is required on V2 and perps; `monthly_statement`
+  report type. See `docs/migration.md`.
+
 ## 22.25.0 — 2026-12-16
 
 Reconciles nightly spec drift (#610). Additive only. No breaking changes.

@@ -869,6 +869,7 @@ paths:
       x-mint:
         content: |
           <Note>
+          Send both `price` and `count` on every amend, even when one or both stay the same.
           Amending only expiry or decreasing size preserves queue position. Increasing size or changing price forfeits queue position and places the order at the back of the queue.
           </Note>
       tags:
@@ -3578,6 +3579,7 @@ components:
       required:
         - side
         - count
+        - price
       properties:
         ticker:
           type: string
@@ -3600,7 +3602,7 @@ components:
           allOf:
             - $ref: '#/components/schemas/FixedPointDollars'
           description: >-
-            New limit price in fixed-point dollars. Omit to keep the resting price.
+            Limit price in fixed-point dollars. Send the current price to keep it.
             Native markets reject an explicit "0.0000", which requests a price change.
         count:
           $ref: '#/components/schemas/FixedPointCount'
@@ -3621,8 +3623,8 @@ components:
           description: >-
             New Unix expiration timestamp in seconds. Omit to preserve the current
             expiry, or use 0 to remove it (good-till-canceled). A nonzero expiry
-            must be in the future. For an expiry-only amendment, omit the price
-            and send the current total quantity to preserve queue position.
+            must be in the future. To change only the expiry, send the current
+            price and total quantity to preserve queue position.
 
 
     AmendMarginOrderResponse:
@@ -3803,7 +3805,7 @@ components:
             as long_leverage_estimates.
         price:
           $ref: '#/components/schemas/FixedPointDollars'
-          description: Last trade price in dollars.
+          description: Last trade price in dollars. Spread-leg executions do not update this price.
         volume:
           $ref: '#/components/schemas/FixedPointCount'
           description: One sided total trade volume.
@@ -4952,6 +4954,7 @@ components:
 
     PriceDistributionHistorical:
       type: object
+      description: Spread legs count toward volume and notional at their execution prices. Only outright trades set open, high, low, close and mean. All five are null when no outright trade occurs.
       required:
         - open
         - low
@@ -4964,27 +4967,27 @@ components:
           allOf:
             - $ref: '#/components/schemas/FixedPointDollars'
           nullable: true
-          description: Price of the first trade during the candlestick period (in dollars). Null if no trades occurred.
+          description: Price of the first trade during the candlestick period (in dollars).
         low:
           allOf:
             - $ref: '#/components/schemas/FixedPointDollars'
           nullable: true
-          description: Lowest trade price during the candlestick period (in dollars). Null if no trades occurred.
+          description: Lowest trade price during the candlestick period (in dollars).
         high:
           allOf:
             - $ref: '#/components/schemas/FixedPointDollars'
           nullable: true
-          description: Highest trade price during the candlestick period (in dollars). Null if no trades occurred.
+          description: Highest trade price during the candlestick period (in dollars).
         close:
           allOf:
             - $ref: '#/components/schemas/FixedPointDollars'
           nullable: true
-          description: Price of the last trade during the candlestick period (in dollars). Null if no trades occurred.
+          description: Price of the last trade during the candlestick period (in dollars).
         mean:
           allOf:
             - $ref: '#/components/schemas/FixedPointDollars'
           nullable: true
-          description: Volume-weighted average price during the candlestick period (in dollars). Null if no trades occurred.
+          description: Volume-weighted average price during the candlestick period (in dollars).
         previous:
           allOf:
             - $ref: '#/components/schemas/FixedPointDollars'
