@@ -81,6 +81,7 @@ ALL_REPORT_TYPES = [
     "interest_on_collateral_monthly",
     "interest_on_collateral_monthly_fp",
     "daily_statement",
+    "monthly_statement",
 ]
 
 
@@ -1889,6 +1890,12 @@ class TestEstimateMaintenanceMargin:
         )
         assert resp.maintenance_margin_fp is None
         await auth_async_klear_client.close()
+
+
+class TestMarginReportMonthlyStatement:
+    def test_parses_monthly_statement(self) -> None:
+        report = MarginReport.model_validate(_report("monthly_statement"))
+        assert report.report_type == "monthly_statement"
 
 
 class TestMarginReportSnapshotTs:
