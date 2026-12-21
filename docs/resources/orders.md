@@ -177,20 +177,19 @@ resp = client.orders.amend_v2(
     request=AmendOrderV2Request(
         ticker="KXPRES-24-DJT",            # same shape as create
         side="bid",                        # BookSideLiteral
-        price=Decimal("0.66"),
+        price=Decimal("0.66"),             # required; send the current price to keep it
         count=Decimal("12"),               # total/max fillable count
         exchange_index=0,                  # body field
         expiration_time=0,                 # optional; 0 clears expiry (GTC)
-        # price is optional — omit to keep the resting price
     ),
 )
 print(resp.old_order.order_id, resp.order.order_id)
 ```
 
 `AmendOrderV2Response` carries both the previous and the new order. `ticker`
-and `side` are part of the API's amend payload. Omit `price` to keep the
-resting price; for an expiry-only amend omit `price` and send the current
-total count. An explicit `"0.0000"` is rejected.
+and `side` are part of the API's amend payload. `price` is required; send
+the current price to keep it. For an expiry-only amend, send the current
+price and total count. An explicit `"0.0000"` is rejected.
 
 ## Decrease
 
