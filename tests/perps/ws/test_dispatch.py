@@ -13,6 +13,10 @@ from kalshi.perps.ws.dispatch import (
     PerpsMessageDispatcher,
     classify_ok,
 )
+from kalshi.perps.ws.models.auction import (
+    MarginAuctionMessage,
+    MarginIndicativeOpeningPriceMessage,
+)
 from kalshi.perps.ws.models.control import PerpsErrorResponse
 from kalshi.perps.ws.orderbook import PerpsOrderbookManager
 from kalshi.perps.ws.sequence import PerpsSequenceTracker
@@ -31,6 +35,8 @@ def test_control_types_and_message_models() -> None:
         "orderbook_delta",
         "ticker",
         "trade",
+        "indicative_opening_price",
+        "auction",
         "fill",
         "user_order",
         "order_group_updates",
@@ -62,6 +68,53 @@ async def test_error_frame_routes_to_on_error(
     assert len(seen) == 1
     assert seen[0].msg.code == 7
     assert seen[0].msg.msg == "bad"
+    await conn.close()
+
+
+async def test_dispatch_routes_auction_channel_types(
+    fake_perps_ws: FakePerpsWS, perps_ws_config: PerpsConfig, perps_auth
+) -> None:
+    conn = PerpsConnectionManager(auth=perps_auth, config=perps_ws_config)
+    await conn.connect()
+    sub_mgr = PerpsSubscriptionManager(conn)
+    dispatcher = PerpsMessageDispatcher(sub_mgr=sub_mgr)
+    sub = await sub_mgr.subscribe("auction", params={"market_tickers": ["X"]})
+    sid = sub.server_sid
+    assert sid is not None
+
+    await dispatcher.dispatch(
+        {
+            "type": "indicative_opening_price",
+            "sid": sid,
+            "seq": 1,
+            "msg": {
+                "market_ticker": "X",
+                "indicative_opening_price": "101.0000",
+                "count": "10.00",
+                "ts_ms": 1,
+            },
+        }
+    )
+    iop = await asyncio.wait_for(sub.queue.get(), timeout=2.0)
+    assert isinstance(iop, MarginIndicativeOpeningPriceMessage)
+    assert iop.msg.indicative_opening_price is not None
+
+    await dispatcher.dispatch(
+        {
+            "type": "auction",
+            "sid": sid,
+            "seq": 2,
+            "msg": {
+                "market_ticker": "X",
+                "price": "101.0000",
+                "count": "10.00",
+                "ts_ms": 2,
+            },
+        }
+    )
+    result = await asyncio.wait_for(sub.queue.get(), timeout=2.0)
+    assert isinstance(result, MarginAuctionMessage)
+    assert result.msg.price is not None
     await conn.close()
 
 

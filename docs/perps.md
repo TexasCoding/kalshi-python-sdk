@@ -126,7 +126,11 @@ to retrieve public trades across all margin markets. Optional
 `is_block_trade` filters by block / non-block: omit for all trades,
 `True` for block trades only, `False` for non-block only (`"false"` is
 sent, not dropped). Each `MarginTrade` also carries optional
-`is_block_trade` (`bool | None`; `None` when the server omits the key).
+`is_block_trade` (`bool | None`; `None` when the server omits the key)
+and optional `is_auction_trade` (`bool | None`; `None` when the server
+omits the key). `is_auction_trade` is true when the trade came from a
+market's opening auction (every trade of one auction has the same
+price, and `taker_side` is always `bid`).
 
 !!! warning "Deprecated in v7.2.0 — `list_fcm` / `list_all_fcm`"
     Kalshi removed `GET /margin/fcm/orders` from the perps OpenAPI. The SDK
@@ -399,17 +403,23 @@ async with ws.connect() as session:
             print(msg.msg.funding_rate.rate, msg.msg.funding_rate.next_funding_time_ms)
 ```
 
-Nine data channels — `orderbook_delta` (snapshot + delta, sequenced), `ticker`,
-`trade`, `fill`, `user_orders`, `order_group_updates`, `corporate_actions`,
-`market_lifecycle_v2`, `exchange_status`. The connection, sequence-gap
-detection, reconnect, and backpressure machinery are reused from the
-event-contract WS stack (see [WebSocket](websockets.md)); the perps
+Ten data channels — `orderbook_delta` (snapshot + delta, sequenced), `ticker`,
+`trade`, `auction`, `fill`, `user_orders`, `order_group_updates`,
+`corporate_actions`, `market_lifecycle_v2`, `exchange_status`. The connection,
+sequence-gap detection, reconnect, and backpressure machinery are reused from
+the event-contract WS stack (see [WebSocket](websockets.md)); the perps
 orderbook is `bid` / `ask`. The prediction-only channels
 (`market_positions`, `multivariate*`, `communications`,
 `cfbenchmarks_value`) have no perps counterpart. `corporate_actions` streams
 applied split / final-settlement / ticker-change notices (cash actions are
 REST-only); subscribe with `session.subscribe(channel="corporate_actions")`.
 Upcoming and recent notices are listed by `margin.corporate_actions()`.
+`subscribe_auction(tickers=...)` yields
+`MarginIndicativeOpeningPriceMessage` when the indicative opening price
+changes in pre-open (`indicative_opening_price` omitted and `count` `"0.00"`
+when there is none) and `MarginAuctionMessage` once when the opening
+auction trades. Auction trades are not sent on `trade`. An empty market
+filter means all markets.
 `subscribe_market_lifecycle()` yields `MarginMarketLifecycleV2Message` for
 deactivation, pre-open, and activation of every margin market (`event_type`
 is `activated` or `deactivated`). The channel sends nothing when a market is
@@ -463,6 +473,7 @@ from kalshi import KlearClient
 with KlearClient(admin_user_id="...", access_token="...", demo=True) as klear:
     reports = klear.margin.margin_reports(start_date="2026-01-01", end_date="2026-02-01")
     bal = klear.margin.settlement_balance()
+    gf = klear.margin.guaranty_fund_balance()
 ```
 
 Credentials can also come from the environment via `KlearClient.from_env()` (reads
@@ -498,9 +509,15 @@ estimate keyed by asset class.
 `klear.margin.funding_schedule(asset_class="Crypto")` returns a cron
 expression evaluated in US Eastern Time.
 
+`klear.margin.guaranty_fund_balance()` returns the contribution
+balance. Optional `pools` (`list[GuarantyFundPoolBalance] | None`;
+spec-required, kept optional so older payloads still parse) splits the
+balance by pool (`instrument_type` `"future"` or `"swap"`). A pool you
+have not funded has `amount_centicents` 0 and `updated_ts` `null`.
 `klear.margin.member_funding_payments(funding_time=...)` returns the
 member's funding payments for one funding execution (distinct from the
 obligation-scoped `funding_payments(obligation_id)`).
+`MarginReport.report_type` includes `"monthly_statement"`.
 
 FCM-bound margin API keys:
 

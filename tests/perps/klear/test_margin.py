@@ -39,9 +39,11 @@ from kalshi.perps.klear.models.margin import (
     CorporateActionPaymentDetail,
     FundingEstimate,
     FundingPaymentDetail,
+    GetGuarantyFundBalanceResponse,
     GetSettlementBalanceResponse,
     GetSettlementBalanceWithdrawalResponse,
     GetSettlementEstimateByAssetClassResponse,
+    GuarantyFundPoolBalance,
     MarginReport,
     MarketFundingEstimate,
     MarketSettlementEstimate,
@@ -81,6 +83,7 @@ ALL_REPORT_TYPES = [
     "interest_on_collateral_monthly",
     "interest_on_collateral_monthly_fp",
     "daily_statement",
+    "monthly_statement",
 ]
 
 
@@ -952,6 +955,7 @@ class TestGuarantyFundBalance:
         assert resp.amount_centicents == 123_456
         assert isinstance(resp.amount_centicents, int)
         assert resp.updated_ts.tzinfo is not None
+        assert resp.pools is None
         auth_klear_client.close()
 
     @respx.mock
@@ -984,7 +988,71 @@ class TestGuarantyFundBalance:
         )
         resp = await auth_async_klear_client.margin.guaranty_fund_balance()
         assert resp.amount_centicents == 1
+        assert resp.pools is None
         await auth_async_klear_client.close()
+
+
+class TestGuarantyFundPoolBalance:
+    def _funded_pool(self) -> dict[str, object]:
+        return {
+            "instrument_type": "future",
+            "amount_centicents": 80_000,
+            "updated_ts": "2026-06-01T00:00:00Z",
+        }
+
+    def _unfunded_pool(self) -> dict[str, object]:
+        return {
+            "instrument_type": "swap",
+            "amount_centicents": 0,
+            "updated_ts": None,
+        }
+
+    def test_populated_pools(self) -> None:
+        resp = GetGuarantyFundBalanceResponse.model_validate(
+            {
+                "user_id": "u1",
+                "amount_centicents": 80_000,
+                "updated_ts": "2026-06-01T00:00:00Z",
+                "pools": [self._funded_pool(), self._unfunded_pool()],
+            }
+        )
+        assert resp.pools is not None
+        assert len(resp.pools) == 2
+        future, swap = resp.pools
+        assert isinstance(future, GuarantyFundPoolBalance)
+        assert future.instrument_type == "future"
+        assert future.amount_centicents == 80_000
+        assert future.updated_ts is not None
+        assert future.updated_ts.tzinfo is not None
+        assert swap.instrument_type == "swap"
+        assert swap.amount_centicents == 0
+        assert swap.updated_ts is None
+
+    def test_unfunded_pool_null_updated_ts(self) -> None:
+        pool = GuarantyFundPoolBalance.model_validate(self._unfunded_pool())
+        assert pool.instrument_type == "swap"
+        assert pool.amount_centicents == 0
+        assert pool.updated_ts is None
+
+    def test_omitted_pools_is_none(self) -> None:
+        resp = GetGuarantyFundBalanceResponse.model_validate(
+            {
+                "user_id": "u1",
+                "amount_centicents": 0,
+                "updated_ts": "2026-06-01T00:00:00Z",
+            }
+        )
+        assert resp.pools is None
+
+    def test_invalid_instrument_type_raises(self) -> None:
+        with pytest.raises(ValidationError):
+            GuarantyFundPoolBalance.model_validate(
+                {
+                    "instrument_type": "option",
+                    "amount_centicents": 1,
+                    "updated_ts": "2026-06-01T00:00:00Z",
+                }
+            )
 
 
 # --------------------------------------------------------------------------- #
@@ -1889,6 +1957,12 @@ class TestEstimateMaintenanceMargin:
         )
         assert resp.maintenance_margin_fp is None
         await auth_async_klear_client.close()
+
+
+class TestMarginReportMonthlyStatement:
+    def test_parses_monthly_statement(self) -> None:
+        report = MarginReport.model_validate(_report(report_type="monthly_statement"))
+        assert report.report_type == "monthly_statement"
 
 
 class TestMarginReportSnapshotTs:

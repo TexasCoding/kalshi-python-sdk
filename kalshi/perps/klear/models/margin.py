@@ -98,8 +98,13 @@ MarginReportTypeLiteral = Literal[
     "interest_on_collateral_monthly",
     "interest_on_collateral_monthly_fp",
     "daily_statement",
+    "monthly_statement",
 ]
 """Spec ``MarginReport.report_type`` — the kind of margin report."""
+
+# Spec ``GuarantyFundPoolBalance.instrument_type`` enum.
+GuarantyFundInstrumentTypeLiteral = Literal["future", "swap"]
+"""Spec ``GuarantyFundPoolBalance.instrument_type`` — futures vs swaps pool."""
 
 # Spec ``GetSettlementBalanceWithdrawalResponse.status`` enum.
 WithdrawalStatusLiteral = Literal["pending", "processing", "processed", "failed"]
@@ -472,15 +477,36 @@ class GetSettlementBalanceResponse(BaseModel):
     model_config = {"extra": "allow", "populate_by_name": True}
 
 
+class GuarantyFundPoolBalance(BaseModel):
+    """Spec ``GuarantyFundPoolBalance`` — contribution held in one pool.
+
+    ``updated_ts`` is required and nullable: ``null`` for a pool you have
+    not funded.
+    """
+
+    instrument_type: GuarantyFundInstrumentTypeLiteral
+    amount_centicents: int
+    # Spec marks updated_ts required + nullable: true. Null for a pool
+    # you have not funded.
+    updated_ts: AwareDatetime | None
+
+    model_config = {"extra": "allow", "populate_by_name": True}
+
+
 class GetGuarantyFundBalanceResponse(BaseModel):
     """Spec ``GetGuarantyFundBalanceResponse`` — guaranty-fund contribution balance.
 
     ``amount_centicents`` is zero when no contribution has been made yet.
+    Spec marks ``pools`` required; kept optional (None when absent) so
+    older payloads still parse. See PERPS_EXCLUSIONS.
     """
 
     user_id: str
     amount_centicents: int
     updated_ts: AwareDatetime
+    # Spec marks pools required. Kept optional so payloads from before
+    # the field still validate. See PERPS_EXCLUSIONS.
+    pools: list[GuarantyFundPoolBalance] | None = None
 
     model_config = {"extra": "allow"}
 

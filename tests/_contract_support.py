@@ -2402,6 +2402,14 @@ PERPS_EXCLUSIONS: dict[tuple[str, str], Exclusion] = {
         ),
         kind="server_omits_despite_required",
     ),
+    ("kalshi.perps.models.portfolio.MarginTrade", "is_auction_trade"): Exclusion(
+        reason=(
+            "spec marks is_auction_trade required; the SDK keeps it optional "
+            "(None when absent) so payloads and fixtures predating the field "
+            "still validate and the change ships as a minor release."
+        ),
+        kind="server_omits_despite_required",
+    ),
     ("kalshi.perps.ws.models.trade.MarginTradePayload", "is_block_trade"): Exclusion(
         reason=(
             "AsyncAPI marks is_block_trade required; the SDK keeps it optional "
@@ -2595,6 +2603,17 @@ PERPS_EXCLUSIONS: dict[tuple[str, str], Exclusion] = {
     ): Exclusion(
         reason="client-side page cap, no wire counterpart",
         kind="client_only",
+    ),
+    (
+        "kalshi.perps.klear.models.margin.GetGuarantyFundBalanceResponse",
+        "pools",
+    ): Exclusion(
+        reason=(
+            "spec marks pools required; the SDK keeps it optional "
+            "(None when absent) so payloads and fixtures predating the field "
+            "still validate and the change ships as a minor release."
+        ),
+        kind="server_omits_despite_required",
     ),
     ("kalshi.perps.klear.models.margin.ObligationEntry", "obligation_type"): Exclusion(
         reason=(

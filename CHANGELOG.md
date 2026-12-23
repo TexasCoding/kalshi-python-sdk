@@ -2,6 +2,32 @@
 
 All notable changes to kalshi-sdk will be documented in this file.
 
+## Unreleased
+
+Additive perps spec drift. No breaking changes. No version bump.
+
+### Added
+
+- Perps **`MarginTrade.is_auction_trade`** (`bool | None`). Spec-required;
+  kept optional so older payloads still parse. True when the trade came
+  from a market's opening auction.
+- Klear **`GetGuarantyFundBalanceResponse.pools`**
+  (`list[GuarantyFundPoolBalance] | None`). Spec-required; kept optional
+  so older payloads still parse. Each **`GuarantyFundPoolBalance`** has
+  `instrument_type` (`"future"` / `"swap"`), `amount_centicents`, and
+  nullable `updated_ts` (null for a pool you have not funded).
+- Klear **`MarginReport.report_type`** value **`"monthly_statement"`**.
+- Perps WS **`auction`** channel: `PerpsChannel.AUCTION`,
+  `subscribe_auction(tickers=...)`, **`MarginIndicativeOpeningPriceMessage`**
+  (indicative opening price; price omitted and `count` `"0.00"` when there
+  is none) and **`MarginAuctionMessage`** (opening-auction result). Auction
+  trades are not sent on `trade`.
+
+### Docs
+
+- Perps trades `is_auction_trade`; Klear guaranty-fund `pools` and
+  monthly statements; WS `auction` channel.
+
 ## 22.25.0 — 2026-12-16
 
 Reconciles nightly spec drift (#610). Additive only. No breaking changes.

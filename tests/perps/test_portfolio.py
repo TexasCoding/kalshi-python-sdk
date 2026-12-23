@@ -604,6 +604,22 @@ class TestTrades:
     def test_parses_without_is_block_trade(self) -> None:
         assert MarginTrade.model_validate(_trade()).is_block_trade is None
 
+    def test_parses_is_auction_trade(self) -> None:
+        payload = _trade()
+        payload["is_auction_trade"] = True
+        assert MarginTrade.model_validate(payload).is_auction_trade is True
+        payload["is_auction_trade"] = False
+        assert MarginTrade.model_validate(payload).is_auction_trade is False
+
+    def test_parses_without_is_auction_trade(self) -> None:
+        assert MarginTrade.model_validate(_trade()).is_auction_trade is None
+
+    def test_rejects_invalid_is_auction_trade_type(self) -> None:
+        payload = _trade()
+        payload["is_auction_trade"] = "not-a-bool"
+        with pytest.raises(ValidationError):
+            MarginTrade.model_validate(payload)
+
 
 def _exit_trigger(**overrides: object) -> dict[str, object]:
     base: dict[str, object] = {

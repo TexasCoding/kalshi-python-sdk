@@ -13,6 +13,12 @@ from kalshi.perps.ws.models._common import (
     PerpsLastUpdateReason,
     PerpsSelfTradePreventionType,
 )
+from kalshi.perps.ws.models.auction import (
+    MarginAuctionMessage,
+    MarginAuctionPayload,
+    MarginIndicativeOpeningPriceMessage,
+    MarginIndicativeOpeningPricePayload,
+)
 from kalshi.perps.ws.models.control import (
     ListSubscriptionsCommand,
     ListSubscriptionsResponse,
@@ -70,10 +76,14 @@ __all__ = [
     "FundingRate",
     "ListSubscriptionsCommand",
     "ListSubscriptionsResponse",
+    "MarginAuctionMessage",
+    "MarginAuctionPayload",
     "MarginExchangeStatusMessage",
     "MarginExchangeStatusPayload",
     "MarginFillMessage",
     "MarginFillPayload",
+    "MarginIndicativeOpeningPriceMessage",
+    "MarginIndicativeOpeningPricePayload",
     "MarginMarketLifecycleEventType",
     "MarginMarketLifecyclePreOpen",
     "MarginMarketLifecycleV2Message",

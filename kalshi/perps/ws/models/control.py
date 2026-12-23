@@ -48,6 +48,7 @@ class PerpsChannel(StrEnum):
     ORDERBOOK_DELTA = "orderbook_delta"
     TICKER = "ticker"
     TRADE = "trade"
+    AUCTION = "auction"
     FILL = "fill"
     USER_ORDERS = "user_orders"
     ORDER_GROUP_UPDATES = "order_group_updates"
