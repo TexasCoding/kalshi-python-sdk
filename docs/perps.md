@@ -115,6 +115,15 @@ stable exchange market UUID. It may be supplied with `ticker` (ticker takes
 precedence when both are set). Omit so the key is not sent.
 `orders.create(..., subaccount=)` is optional (0 = primary). Omit so the
 key is not sent.
+Optional `instrument_type` (`"future"` default, `"swap"` for margin event
+contracts) on `orders.create` / `decrease` / `amend` (JSON body) and
+`orders.cancel` (query param). Requests for margin event contracts must
+set it. Send the same value on every request for that order. Omit so the
+key is not sent.
+The same optional `instrument_type` query param is on
+`order_groups.create` / `delete` / `reset` / `trigger` / `update_limit`
+(query, not a body field — including on `POST /margin/order_groups/create`).
+Send the same value on every request for that order group.
 `portfolio.fills()` omit `subaccount` to return rows across all
 subaccounts (subaccount-restricted API keys still only see their locked
 subaccount). Pass `subaccount=0` for the primary. `portfolio.positions()`
@@ -444,7 +453,8 @@ enable this endpoint for your FCM**; until then the server returns 400.
 While transfers are switched off for the exchange, requests return 409.
 POST is never retried. `client_transfer_id` is a required UUID
 idempotency key per source subtrader. Supply `ticker` or `market_id`
-(ticker wins if both).
+(ticker wins if both). Optional `instrument_type` is `"future"` (default)
+or `"swap"` for margin event contracts; omit so the key is not sent.
 
 ```python
 resp = perps.fcm.transfer_position(

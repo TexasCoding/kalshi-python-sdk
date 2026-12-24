@@ -27,6 +27,7 @@ from kalshi.perps.models.order_groups import (
     OrderGroup,
     UpdateOrderGroupLimitRequest,
 )
+from kalshi.perps.models.orders import InstrumentTypeLiteral
 from kalshi.resources._base import (
     AsyncResource,
     SyncResource,
@@ -106,7 +107,11 @@ class OrderGroupsResource(SyncResource):
 
     @overload
     def create(
-        self, *, request: CreateOrderGroupRequest, extra_headers: dict[str, str] | None = None
+        self,
+        *,
+        request: CreateOrderGroupRequest,
+        instrument_type: InstrumentTypeLiteral | None = ...,
+        extra_headers: dict[str, str] | None = None,
     ) -> CreateOrderGroupResponse: ...
     @overload
     def create(
@@ -115,6 +120,7 @@ class OrderGroupsResource(SyncResource):
         contracts_limit: int,
         subaccount: int | None = ...,
         exchange_index: int | None = ...,
+        instrument_type: InstrumentTypeLiteral | None = ...,
         extra_headers: dict[str, str] | None = None,
     ) -> CreateOrderGroupResponse: ...
     def create(
@@ -124,9 +130,11 @@ class OrderGroupsResource(SyncResource):
         contracts_limit: int | None = None,
         subaccount: int | None = None,
         exchange_index: int | None = None,
+        instrument_type: InstrumentTypeLiteral | None = None,
         extra_headers: dict[str, str] | None = None,
     ) -> CreateOrderGroupResponse:
         # POST path is /margin/order_groups/create, not /margin/order_groups.
+        # instrument_type is a query param (InstrumentTypeQuery), not a body field.
         self._require_auth()
         body = _build_create_order_group_body(
             request,
@@ -134,7 +142,13 @@ class OrderGroupsResource(SyncResource):
             subaccount=subaccount,
             exchange_index=exchange_index,
         )
-        data = self._post("/margin/order_groups/create", json=body, extra_headers=extra_headers)
+        params = _params(instrument_type=instrument_type)
+        data = self._post(
+            "/margin/order_groups/create",
+            params=params,
+            json=body,
+            extra_headers=extra_headers,
+        )
         return CreateOrderGroupResponse.model_validate(data)
 
     def delete(
@@ -142,11 +156,12 @@ class OrderGroupsResource(SyncResource):
         order_group_id: str,
         *,
         subaccount: int | None = None,
+        instrument_type: InstrumentTypeLiteral | None = None,
         extra_headers: dict[str, str] | None = None,
     ) -> None:
-        # Spec DELETE carries only SubaccountQueryDefaultPrimary (no exchange_index).
+        # Spec DELETE carries SubaccountQueryDefaultPrimary and InstrumentTypeQuery.
         self._require_auth()
-        params = _params(subaccount=subaccount)
+        params = _params(subaccount=subaccount, instrument_type=instrument_type)
         self._delete(
             f"/margin/order_groups/{_seg(order_group_id, name='order_group_id')}",
             params=params,
@@ -158,10 +173,11 @@ class OrderGroupsResource(SyncResource):
         order_group_id: str,
         *,
         subaccount: int | None = None,
+        instrument_type: InstrumentTypeLiteral | None = None,
         extra_headers: dict[str, str] | None = None,
     ) -> None:
         self._require_auth()
-        params = _params(subaccount=subaccount)
+        params = _params(subaccount=subaccount, instrument_type=instrument_type)
         # json={} forces Content-Type: application/json — demo rejects the PUT without it.
         self._put(
             f"/margin/order_groups/{_seg(order_group_id, name='order_group_id')}/reset",
@@ -175,10 +191,11 @@ class OrderGroupsResource(SyncResource):
         order_group_id: str,
         *,
         subaccount: int | None = None,
+        instrument_type: InstrumentTypeLiteral | None = None,
         extra_headers: dict[str, str] | None = None,
     ) -> None:
         self._require_auth()
-        params = _params(subaccount=subaccount)
+        params = _params(subaccount=subaccount, instrument_type=instrument_type)
         # json={} forces Content-Type: application/json — demo rejects the PUT without it.
         self._put(
             f"/margin/order_groups/{_seg(order_group_id, name='order_group_id')}/trigger",
@@ -194,6 +211,7 @@ class OrderGroupsResource(SyncResource):
         *,
         request: UpdateOrderGroupLimitRequest,
         subaccount: int | None = ...,
+        instrument_type: InstrumentTypeLiteral | None = ...,
         extra_headers: dict[str, str] | None = None,
     ) -> None: ...
     @overload
@@ -203,6 +221,7 @@ class OrderGroupsResource(SyncResource):
         *,
         contracts_limit: int,
         subaccount: int | None = ...,
+        instrument_type: InstrumentTypeLiteral | None = ...,
         extra_headers: dict[str, str] | None = None,
     ) -> None: ...
     def update_limit(
@@ -212,6 +231,7 @@ class OrderGroupsResource(SyncResource):
         request: UpdateOrderGroupLimitRequest | None = None,
         contracts_limit: int | None = None,
         subaccount: int | None = None,
+        instrument_type: InstrumentTypeLiteral | None = None,
         extra_headers: dict[str, str] | None = None,
     ) -> None:
         # Unlike portfolio, perps /limit carries SubaccountQueryDefaultPrimary.
@@ -220,7 +240,7 @@ class OrderGroupsResource(SyncResource):
             request,
             contracts_limit=contracts_limit,
         )
-        params = _params(subaccount=subaccount)
+        params = _params(subaccount=subaccount, instrument_type=instrument_type)
         self._put(
             f"/margin/order_groups/{_seg(order_group_id, name='order_group_id')}/limit",
             params=params,
@@ -261,7 +281,11 @@ class AsyncOrderGroupsResource(AsyncResource):
 
     @overload
     async def create(
-        self, *, request: CreateOrderGroupRequest, extra_headers: dict[str, str] | None = None
+        self,
+        *,
+        request: CreateOrderGroupRequest,
+        instrument_type: InstrumentTypeLiteral | None = ...,
+        extra_headers: dict[str, str] | None = None,
     ) -> CreateOrderGroupResponse: ...
     @overload
     async def create(
@@ -270,6 +294,7 @@ class AsyncOrderGroupsResource(AsyncResource):
         contracts_limit: int,
         subaccount: int | None = ...,
         exchange_index: int | None = ...,
+        instrument_type: InstrumentTypeLiteral | None = ...,
         extra_headers: dict[str, str] | None = None,
     ) -> CreateOrderGroupResponse: ...
     async def create(
@@ -279,6 +304,7 @@ class AsyncOrderGroupsResource(AsyncResource):
         contracts_limit: int | None = None,
         subaccount: int | None = None,
         exchange_index: int | None = None,
+        instrument_type: InstrumentTypeLiteral | None = None,
         extra_headers: dict[str, str] | None = None,
     ) -> CreateOrderGroupResponse:
         self._require_auth()
@@ -288,8 +314,12 @@ class AsyncOrderGroupsResource(AsyncResource):
             subaccount=subaccount,
             exchange_index=exchange_index,
         )
+        params = _params(instrument_type=instrument_type)
         data = await self._post(
-            "/margin/order_groups/create", json=body, extra_headers=extra_headers
+            "/margin/order_groups/create",
+            params=params,
+            json=body,
+            extra_headers=extra_headers,
         )
         return CreateOrderGroupResponse.model_validate(data)
 
@@ -298,11 +328,12 @@ class AsyncOrderGroupsResource(AsyncResource):
         order_group_id: str,
         *,
         subaccount: int | None = None,
+        instrument_type: InstrumentTypeLiteral | None = None,
         extra_headers: dict[str, str] | None = None,
     ) -> None:
-        # Spec DELETE carries only SubaccountQueryDefaultPrimary (no exchange_index).
+        # Spec DELETE carries SubaccountQueryDefaultPrimary and InstrumentTypeQuery.
         self._require_auth()
-        params = _params(subaccount=subaccount)
+        params = _params(subaccount=subaccount, instrument_type=instrument_type)
         await self._delete(
             f"/margin/order_groups/{_seg(order_group_id, name='order_group_id')}",
             params=params,
@@ -314,10 +345,11 @@ class AsyncOrderGroupsResource(AsyncResource):
         order_group_id: str,
         *,
         subaccount: int | None = None,
+        instrument_type: InstrumentTypeLiteral | None = None,
         extra_headers: dict[str, str] | None = None,
     ) -> None:
         self._require_auth()
-        params = _params(subaccount=subaccount)
+        params = _params(subaccount=subaccount, instrument_type=instrument_type)
         # json={} forces Content-Type: application/json — demo rejects the PUT without it.
         await self._put(
             f"/margin/order_groups/{_seg(order_group_id, name='order_group_id')}/reset",
@@ -331,10 +363,11 @@ class AsyncOrderGroupsResource(AsyncResource):
         order_group_id: str,
         *,
         subaccount: int | None = None,
+        instrument_type: InstrumentTypeLiteral | None = None,
         extra_headers: dict[str, str] | None = None,
     ) -> None:
         self._require_auth()
-        params = _params(subaccount=subaccount)
+        params = _params(subaccount=subaccount, instrument_type=instrument_type)
         # json={} forces Content-Type: application/json — demo rejects the PUT without it.
         await self._put(
             f"/margin/order_groups/{_seg(order_group_id, name='order_group_id')}/trigger",
@@ -350,6 +383,7 @@ class AsyncOrderGroupsResource(AsyncResource):
         *,
         request: UpdateOrderGroupLimitRequest,
         subaccount: int | None = ...,
+        instrument_type: InstrumentTypeLiteral | None = ...,
         extra_headers: dict[str, str] | None = None,
     ) -> None: ...
     @overload
@@ -359,6 +393,7 @@ class AsyncOrderGroupsResource(AsyncResource):
         *,
         contracts_limit: int,
         subaccount: int | None = ...,
+        instrument_type: InstrumentTypeLiteral | None = ...,
         extra_headers: dict[str, str] | None = None,
     ) -> None: ...
     async def update_limit(
@@ -368,6 +403,7 @@ class AsyncOrderGroupsResource(AsyncResource):
         request: UpdateOrderGroupLimitRequest | None = None,
         contracts_limit: int | None = None,
         subaccount: int | None = None,
+        instrument_type: InstrumentTypeLiteral | None = None,
         extra_headers: dict[str, str] | None = None,
     ) -> None:
         # Unlike portfolio, perps /limit carries SubaccountQueryDefaultPrimary.
@@ -376,7 +412,7 @@ class AsyncOrderGroupsResource(AsyncResource):
             request,
             contracts_limit=contracts_limit,
         )
-        params = _params(subaccount=subaccount)
+        params = _params(subaccount=subaccount, instrument_type=instrument_type)
         await self._put(
             f"/margin/order_groups/{_seg(order_group_id, name='order_group_id')}/limit",
             params=params,

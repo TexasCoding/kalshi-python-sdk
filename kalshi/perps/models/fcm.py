@@ -7,6 +7,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
+from kalshi.perps.models.orders import InstrumentTypeLiteral
 from kalshi.types import DollarDecimal, FixedPointCount, OrderPrice
 
 FCMAssetClassLiteral = Literal[
@@ -159,6 +160,8 @@ class CreateMarginFCMPositionTransferRequest(BaseModel):
     increments, otherwise whole contracts. ``price`` is a FixedPointDollars
     transfer price per contract (greater than zero). ``client_transfer_id``
     is a required UUID idempotency key per source subtrader.
+    ``instrument_type`` is ``future`` (default) or ``swap``; omit so
+    exclude_none drops the key.
     """
 
     source_subtrader_id: str
@@ -169,6 +172,7 @@ class CreateMarginFCMPositionTransferRequest(BaseModel):
     client_transfer_id: UUID
     ticker: str | None = None
     market_id: str | None = None
+    instrument_type: InstrumentTypeLiteral | None = None
 
     model_config = {"extra": "forbid"}
 

@@ -874,7 +874,7 @@ components:
     AssetClass:
       type: string
       # TODO(randy): add other enums once SCMs should be aware of other asset classes
-      enum: [Crypto, Equities, Metals, Indices, Energy]
+      enum: [Crypto, Equities, Metals, Indices, Energy, FX]
       description: Asset class of the margin markets covered by this entry.
 
     ObligationInfo:
@@ -1206,7 +1206,7 @@ components:
           items: { $ref: '#/components/schemas/MaintenanceMarginLiquidationConfig' }
         subgroups:
           type: array
-          description: Partition of the asset class's active markets; positions within a subgroup are margined together.
+          description: Partition of the asset class's active markets; positions within a subgroup are margined together. For Equities, calculate funding separately per market and sum it, even within a subgroup.
           items: { type: array, items: { type: string } }
 
     GetObligationHistoryResponse:

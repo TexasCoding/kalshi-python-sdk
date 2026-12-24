@@ -22,11 +22,21 @@ Additive perps spec drift. No breaking changes. No version bump.
   (indicative opening price; price omitted and `count` `"0.00"` when there
   is none) and **`MarginAuctionMessage`** (opening-auction result). Auction
   trades are not sent on `trade`.
+- Perps **`InstrumentTypeLiteral`** (`"future"` / `"swap"`) and optional
+  **`instrument_type`** on create/decrease/amend order bodies, FCM
+  position-transfer body, cancel query, and order-group create/delete/
+  reset/trigger/update_limit query. `"future"` is the server default
+  (perpetual futures); `"swap"` is required for margin event contracts.
+  Omitted when unset so existing callers are unchanged.
 
 ### Docs
 
 - Perps trades `is_auction_trade`; Klear guaranty-fund `pools` and
   monthly statements; WS `auction` channel.
+- Perps optional `instrument_type` (`"future"` default / `"swap"` for
+  margin event contracts) on orders create/cancel/decrease/amend, order
+  groups create/delete/reset/trigger/update_limit, and
+  `fcm.transfer_position`.
 
 ## 22.25.0 — 2026-12-16
 
