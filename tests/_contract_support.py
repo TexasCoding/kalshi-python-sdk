@@ -2656,6 +2656,103 @@ PERPS_EXCLUSIONS: dict[tuple[str, str], Exclusion] = {
         ),
         kind="server_omits_despite_required",
     ),
+    (
+        "kalshi.perps.klear.models.margin.GetSettlementEstimateByAssetClassResponse",
+        "swaps_settlement_balance_centicents",
+    ): Exclusion(
+        reason=(
+            "spec marks swaps_settlement_balance_centicents required; the SDK keeps it optional "
+            "(None when absent) so payloads and fixtures predating the field "
+            "still validate and the change ships as a minor release."
+        ),
+        kind="server_omits_despite_required",
+    ),
+    (
+        "kalshi.perps.klear.models.margin.GetSettlementEstimateByAssetClassResponse",
+        "swaps_settlement_balance_fp",
+    ): Exclusion(
+        reason=(
+            "spec marks swaps_settlement_balance_fp required; the SDK keeps it optional "
+            "(None when absent) so payloads and fixtures predating the field "
+            "still validate and the change ships as a minor release."
+        ),
+        kind="server_omits_despite_required",
+    ),
+    (
+        "kalshi.perps.klear.models.margin.GetSettlementBalanceResponse",
+        "swaps_balance_available_centicents",
+    ): Exclusion(
+        reason=(
+            "spec marks swaps_balance_available_centicents required; the SDK keeps it optional "
+            "(None when absent) so payloads and fixtures predating the field "
+            "still validate and the change ships as a minor release."
+        ),
+        kind="server_omits_despite_required",
+    ),
+    (
+        "kalshi.perps.klear.models.margin.GetSettlementBalanceResponse",
+        "swaps_balance_available_fp",
+    ): Exclusion(
+        reason=(
+            "spec marks swaps_balance_available_fp required; the SDK keeps it optional "
+            "(None when absent) so payloads and fixtures predating the field "
+            "still validate and the change ships as a minor release."
+        ),
+        kind="server_omits_despite_required",
+    ),
+    (
+        "kalshi.perps.klear.models.margin.GetSettlementBalanceResponse",
+        "swaps_locked_balance_centicents",
+    ): Exclusion(
+        reason=(
+            "spec marks swaps_locked_balance_centicents required; the SDK keeps it optional "
+            "(None when absent) so payloads and fixtures predating the field "
+            "still validate and the change ships as a minor release."
+        ),
+        kind="server_omits_despite_required",
+    ),
+    (
+        "kalshi.perps.klear.models.margin.GetSettlementBalanceResponse",
+        "swaps_locked_balance_fp",
+    ): Exclusion(
+        reason=(
+            "spec marks swaps_locked_balance_fp required; the SDK keeps it optional "
+            "(None when absent) so payloads and fixtures predating the field "
+            "still validate and the change ships as a minor release."
+        ),
+        kind="server_omits_despite_required",
+    ),
+    (
+        "kalshi.perps.klear.models.margin.GetSettlementBalanceResponse",
+        "locked_balance_centicents",
+    ): Exclusion(
+        reason=(
+            "spec now marks locked_balance_centicents required; the SDK keeps it optional "
+            "(None when absent) as before so older payloads still validate."
+        ),
+        kind="server_omits_despite_required",
+    ),
+    (
+        "kalshi.perps.klear.models.margin.GetSettlementBalanceResponse",
+        "locked_balance_fp",
+    ): Exclusion(
+        reason=(
+            "spec now marks locked_balance_fp required; the SDK keeps it optional "
+            "(None when absent) as before so older payloads still validate."
+        ),
+        kind="server_omits_despite_required",
+    ),
+    (
+        "kalshi.perps.klear.models.margin.SettlementBalanceHistoryEntry",
+        "instrument_type",
+    ): Exclusion(
+        reason=(
+            "spec marks instrument_type required; the SDK keeps it optional "
+            "(None when absent) so payloads and fixtures predating the field "
+            "still validate and the change ships as a minor release."
+        ),
+        kind="server_omits_despite_required",
+    ),
     # Spec marks each additive *_fp dollar string required next to its integer
     # *_centicents field. The SDK keeps *_fp optional so a centicents-only
     # payload still parses. The two attributes are separate; there is no alias.

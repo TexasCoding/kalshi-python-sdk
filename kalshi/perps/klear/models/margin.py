@@ -108,12 +108,13 @@ GuarantyFundInstrumentTypeLiteral = Literal["future", "swap"]
 
 # Spec ``GetSettlementBalanceWithdrawalResponse.status`` enum.
 WithdrawalStatusLiteral = Literal["pending", "processing", "processed", "failed"]
+"""Spec withdrawal ``status`` — lifecycle of an async settlement-balance withdrawal."""
 
 # Spec ``AssetClass`` enum. Named alias mirrors the other *Literal aliases;
 # shared by ObligationEntry.asset_class, corporate-action payments, and the
 # settlement / funding estimates keyed by asset class.
-AssetClassLiteral = Literal["Crypto", "Equities", "Metals", "Indices", "Energy"]
-"""Spec withdrawal ``status`` — lifecycle of an async settlement-balance withdrawal."""
+AssetClassLiteral = Literal["Crypto", "Equities", "Metals", "Indices", "Energy", "FX"]
+"""Spec ``AssetClass`` — Crypto, Equities, Metals, Indices, Energy, FX."""
 
 
 class MarginReport(BaseModel):
@@ -453,11 +454,20 @@ class GetSettlementEstimateByAssetClassResponse(BaseModel):
     ``estimates`` is the spec ``additionalProperties`` map (asset class →
     :class:`AssetClassSettlementEstimate`). Backs
     ``GET /margin/settlement_estimate_by_asset_class``.
+
+    ``settlement_balance_*`` is the futures settlement buffer;
+    ``swaps_settlement_balance_*`` is the swaps buffer. Spec marks the
+    swaps fields required; kept optional (None when absent) so older
+    payloads still parse. See PERPS_EXCLUSIONS.
     """
 
     estimates: dict[str, AssetClassSettlementEstimate]
     settlement_balance_centicents: int
     settlement_balance_fp: DollarDecimal | None = None
+    # Spec marks swaps_settlement_balance_* required. Kept optional so
+    # payloads from before the fields still validate. See PERPS_EXCLUSIONS.
+    swaps_settlement_balance_centicents: int | None = None
+    swaps_settlement_balance_fp: DollarDecimal | None = None
 
     model_config = {"extra": "allow", "populate_by_name": True}
 
@@ -465,14 +475,26 @@ class GetSettlementEstimateByAssetClassResponse(BaseModel):
 class GetSettlementBalanceResponse(BaseModel):
     """Spec ``GetSettlementBalanceResponse`` — settlement-buffer balance.
 
-    ``locked_balance_centicents`` is optional (locked e.g. by pending withdrawals).
+    ``balance_available_*`` / ``locked_balance_*`` are the futures pool;
+    ``swaps_balance_available_*`` / ``swaps_locked_balance_*`` are the
+    swaps pool. Spec marks the swaps fields and ``locked_balance_*``
+    required; kept optional (None when absent) so older payloads still
+    parse. See PERPS_EXCLUSIONS.
     """
 
     user_id: str
     balance_available_centicents: int
     balance_available_fp: DollarDecimal | None = None
+    # Spec now marks locked_balance_* required. Kept optional as before
+    # so older payloads still validate. See PERPS_EXCLUSIONS.
     locked_balance_centicents: int | None = None
     locked_balance_fp: DollarDecimal | None = None
+    # Spec marks swaps_* required. Kept optional so payloads from before
+    # the fields still validate. See PERPS_EXCLUSIONS.
+    swaps_balance_available_centicents: int | None = None
+    swaps_balance_available_fp: DollarDecimal | None = None
+    swaps_locked_balance_centicents: int | None = None
+    swaps_locked_balance_fp: DollarDecimal | None = None
 
     model_config = {"extra": "allow", "populate_by_name": True}
 
@@ -554,8 +576,16 @@ class GetSettlementBalanceWithdrawalResponse(BaseModel):
 
 
 class SettlementBalanceHistoryEntry(BaseModel):
-    """Spec ``SettlementBalanceHistoryEntry`` — one settlement-balance change."""
+    """Spec ``SettlementBalanceHistoryEntry`` — one settlement-balance change.
 
+    ``instrument_type`` is the settlement-balance pool this entry affected
+    (``"future"`` or ``"swap"``). Spec-required; kept optional (None when
+    absent) so older payloads still parse. See PERPS_EXCLUSIONS.
+    """
+
+    # Spec marks instrument_type required. Kept optional so payloads from
+    # before the field still validate. See PERPS_EXCLUSIONS.
+    instrument_type: GuarantyFundInstrumentTypeLiteral | None = None
     balance_delta_centicents: int
 
     balance_delta_fp: DollarDecimal | None = None

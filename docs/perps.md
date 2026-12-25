@@ -497,13 +497,21 @@ asset class, and none when nothing settles. Optional `settlement_start_ts` /
 `klear.margin.settlement_balance_history()` /
 `settlement_balance_history_all()` page settlement-buffer history; optional
 `start_ts` / `end_ts` bound entry creation time. Omit a bound to leave it
-unfiltered. `klear.margin.settlement_estimate_by_asset_class()` returns
-next-settlement estimates keyed by asset class. (The singular
-`active_obligation()` / `settlement_estimate()` endpoints were removed upstream
-in the v11.0.0 reconcile.)
+unfiltered. Each history entry may include `instrument_type` (`"future"` or
+`"swap"`) for the settlement-balance pool this entry affected; `None` when
+the server omits the key. `klear.margin.settlement_estimate_by_asset_class()`
+returns next-settlement estimates keyed by asset class, plus futures
+`settlement_balance_*` and swaps `swaps_settlement_balance_*` (spec-required,
+kept optional so older payloads still parse). `klear.margin.settlement_balance()`
+returns the settlement-buffer balance: futures `balance_available_*` /
+`locked_balance_*` beside swaps `swaps_balance_available_*` /
+`swaps_locked_balance_*`. Spec marks the swaps fields and `locked_balance_*`
+required; the SDK keeps them optional (`None` when absent) so older payloads
+still parse. (The singular `active_obligation()` / `settlement_estimate()`
+endpoints were removed upstream in the v11.0.0 reconcile.)
 
 `AssetClassLiteral` is `"Crypto"`, `"Equities"`, `"Metals"`, `"Indices"`,
-or `"Energy"`. `klear.margin.settlement_prices(asset_class="Crypto", settlement_time=...)`
+`"Energy"`, or `"FX"`. `klear.margin.settlement_prices(asset_class="Crypto", settlement_time=...)`
 returns a ticker → centicents map at a settlement cycle.
 `klear.margin.estimate_maintenance_margin(asset_class="Crypto", positions=[...])`
 margins a hypothetical portfolio. Each position takes `market_ticker` and a

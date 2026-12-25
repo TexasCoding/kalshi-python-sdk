@@ -21,6 +21,7 @@ from __future__ import annotations
 import json
 from datetime import UTC, datetime
 from decimal import Decimal
+from typing import get_args
 
 import httpx
 import pytest
@@ -36,6 +37,7 @@ from kalshi.errors import (
 )
 from kalshi.perps.klear import AsyncKlearClient, KlearClient, KlearConfig
 from kalshi.perps.klear.models.margin import (
+    AssetClassLiteral,
     CorporateActionPaymentDetail,
     FundingEstimate,
     FundingPaymentDetail,
@@ -807,7 +809,7 @@ class TestCorporateActionPayments:
 
         with pytest.raises(ValidationError):
             CorporateActionPaymentDetail.model_validate(
-                _corporate_action_payment(asset_class="FX")
+                _corporate_action_payment(asset_class="Bonds")
             )
         payload = _obligation()
         del payload["corporate_action_payments"]
@@ -844,7 +846,7 @@ class TestCorporateActionPayments:
         assert bare.corporate_action_payments_truncated is None
         nulled = _obligation() | {"corporate_action_payments": None}
         assert ObligationEntry.model_validate(nulled).corporate_action_payments == []
-        for asset_class in ("Crypto", "Equities", "Metals", "Indices", "Energy"):
+        for asset_class in ("Crypto", "Equities", "Metals", "Indices", "Energy", "FX"):
             parsed = ObligationEntry.model_validate(
                 _obligation()
                 | {
@@ -857,7 +859,7 @@ class TestCorporateActionPayments:
             assert parsed.corporate_action_payments_truncated is True
             assert parsed.corporate_action_payments[0].payment_time is None
         with pytest.raises(ValidationError):
-            ObligationEntry.model_validate(_obligation() | {"asset_class": "FX"})
+            ObligationEntry.model_validate(_obligation() | {"asset_class": "Bonds"})
 
     @respx.mock
     async def test_async_page(self, auth_async_klear_client: AsyncKlearClient) -> None:
@@ -1932,8 +1934,10 @@ class TestEstimateMaintenanceMargin:
             positions=[position],
         )
         assert request.asset_class == "Energy"
+        fx = EstimatePortfolioMaintenanceMarginRequest(asset_class="FX", positions=[position])
+        assert fx.asset_class == "FX"
         with pytest.raises(ValidationError):
-            EstimatePortfolioMaintenanceMarginRequest(asset_class="FX", positions=[position])
+            EstimatePortfolioMaintenanceMarginRequest(asset_class="Bonds", positions=[position])
 
     @respx.mock
     @pytest.mark.asyncio
@@ -2588,3 +2592,125 @@ class TestAdditiveFpFields:
         assert dumped["notional_value_fp"] == "1.000000"
         assert dumped["funding_amount_centicents"] == -50
         assert dumped["funding_amount_fp"] == "-0.005000"
+
+
+# --------------------------------------------------------------------------- #
+# Swaps settlement-balance fields, history instrument_type, AssetClass FX
+# --------------------------------------------------------------------------- #
+
+
+class TestSwapsSettlementBalanceAndInstrumentType:
+    """New Klear settlement-balance swaps fields and history instrument_type."""
+
+    def test_estimate_parses_swaps_fields(self) -> None:
+        parsed = GetSettlementEstimateByAssetClassResponse.model_validate(
+            {
+                "estimates": {},
+                "settlement_balance_centicents": 50,
+                "settlement_balance_fp": "0.005000",
+                "swaps_settlement_balance_centicents": 12_500,
+                "swaps_settlement_balance_fp": "1.250000",
+            }
+        )
+        assert parsed.swaps_settlement_balance_centicents == 12_500
+        assert isinstance(parsed.swaps_settlement_balance_centicents, int)
+        assert parsed.swaps_settlement_balance_fp == Decimal("1.25")
+        dumped = _json_dump(parsed)
+        assert dumped["swaps_settlement_balance_centicents"] == 12_500
+        assert dumped["swaps_settlement_balance_fp"] == "1.250000"
+
+    def test_balance_parses_swaps_fields(self) -> None:
+        parsed = GetSettlementBalanceResponse.model_validate(
+            {
+                "user_id": "u1",
+                "balance_available_centicents": 1_000_000,
+                "balance_available_fp": "100.000000",
+                "locked_balance_centicents": 250_000,
+                "locked_balance_fp": "25.000000",
+                "swaps_balance_available_centicents": 80_000,
+                "swaps_balance_available_fp": "8.000000",
+                "swaps_locked_balance_centicents": 5_000,
+                "swaps_locked_balance_fp": "0.500000",
+            }
+        )
+        assert parsed.swaps_balance_available_centicents == 80_000
+        assert isinstance(parsed.swaps_balance_available_centicents, int)
+        assert parsed.swaps_balance_available_fp == Decimal("8")
+        assert parsed.swaps_locked_balance_centicents == 5_000
+        assert parsed.swaps_locked_balance_fp == Decimal("0.5")
+        dumped = _json_dump(parsed)
+        assert dumped["swaps_balance_available_centicents"] == 80_000
+        assert dumped["swaps_balance_available_fp"] == "8.000000"
+        assert dumped["swaps_locked_balance_centicents"] == 5_000
+        assert dumped["swaps_locked_balance_fp"] == "0.500000"
+
+    def test_history_instrument_type_future_and_swap(self) -> None:
+        future = SettlementBalanceHistoryEntry.model_validate(
+            _balance_history_entry() | {"instrument_type": "future"}
+        )
+        assert future.instrument_type == "future"
+        swap = SettlementBalanceHistoryEntry.model_validate(
+            _balance_history_entry() | {"instrument_type": "swap"}
+        )
+        assert swap.instrument_type == "swap"
+
+    def test_non_numeric_swaps_centicents_raises(self) -> None:
+        with pytest.raises(ValidationError):
+            GetSettlementEstimateByAssetClassResponse.model_validate(
+                {
+                    "estimates": {},
+                    "settlement_balance_centicents": 50,
+                    "swaps_settlement_balance_centicents": "not-a-number",
+                }
+            )
+        with pytest.raises(ValidationError):
+            GetSettlementBalanceResponse.model_validate(
+                {
+                    "user_id": "u1",
+                    "balance_available_centicents": 1,
+                    "swaps_balance_available_centicents": "abc",
+                }
+            )
+        with pytest.raises(ValidationError):
+            GetSettlementBalanceResponse.model_validate(
+                {
+                    "user_id": "u1",
+                    "balance_available_centicents": 1,
+                    "swaps_locked_balance_centicents": "nope",
+                }
+            )
+
+    def test_invalid_instrument_type_raises(self) -> None:
+        with pytest.raises(ValidationError):
+            SettlementBalanceHistoryEntry.model_validate(
+                _balance_history_entry() | {"instrument_type": "option"}
+            )
+
+    def test_invalid_asset_class_still_rejected(self) -> None:
+        with pytest.raises(ValidationError):
+            ObligationEntry.model_validate(_obligation() | {"asset_class": "Bonds"})
+
+    def test_older_payloads_omit_new_fields(self) -> None:
+        estimate = GetSettlementEstimateByAssetClassResponse.model_validate(
+            {"estimates": {}, "settlement_balance_centicents": 50}
+        )
+        assert estimate.swaps_settlement_balance_centicents is None
+        assert estimate.swaps_settlement_balance_fp is None
+
+        balance = GetSettlementBalanceResponse.model_validate(
+            {"user_id": "u1", "balance_available_centicents": 1_000_000}
+        )
+        assert balance.locked_balance_centicents is None
+        assert balance.locked_balance_fp is None
+        assert balance.swaps_balance_available_centicents is None
+        assert balance.swaps_balance_available_fp is None
+        assert balance.swaps_locked_balance_centicents is None
+        assert balance.swaps_locked_balance_fp is None
+
+        history = SettlementBalanceHistoryEntry.model_validate(_balance_history_entry())
+        assert history.instrument_type is None
+
+    def test_fx_accepted_on_asset_class(self) -> None:
+        assert "FX" in get_args(AssetClassLiteral)
+        parsed = ObligationEntry.model_validate(_obligation() | {"asset_class": "FX"})
+        assert parsed.asset_class == "FX"

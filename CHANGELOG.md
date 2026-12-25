@@ -28,6 +28,18 @@ Additive perps spec drift. No breaking changes. No version bump.
   reset/trigger/update_limit query. `"future"` is the server default
   (perpetual futures); `"swap"` is required for margin event contracts.
   Omitted when unset so existing callers are unchanged.
+- Klear **`GetSettlementEstimateByAssetClassResponse.swaps_settlement_balance_centicents`**
+  (`int | None`) and **`swaps_settlement_balance_fp`** (`DollarDecimal | None`).
+  Spec-required; kept optional so older payloads still parse.
+- Klear **`GetSettlementBalanceResponse`**: **`swaps_balance_available_centicents`**,
+  **`swaps_balance_available_fp`**, **`swaps_locked_balance_centicents`**,
+  **`swaps_locked_balance_fp`**. Spec-required; kept optional so older
+  payloads still parse. **`locked_balance_centicents`** /
+  **`locked_balance_fp`** stay optional (spec now marks them required).
+- Klear **`SettlementBalanceHistoryEntry.instrument_type`**
+  (`GuarantyFundInstrumentTypeLiteral | None`; `"future"` / `"swap"`).
+  Spec-required; kept optional so older payloads still parse.
+- Klear **`AssetClassLiteral`** value **`"FX"`**.
 
 ### Docs
 
@@ -37,6 +49,7 @@ Additive perps spec drift. No breaking changes. No version bump.
   margin event contracts) on orders create/cancel/decrease/amend, order
   groups create/delete/reset/trigger/update_limit, and
   `fcm.transfer_position`.
+- Klear swaps settlement-balance fields, history `instrument_type`, and `FX`.
 
 ## 22.25.0 — 2026-12-16
 
