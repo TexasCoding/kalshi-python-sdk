@@ -25,6 +25,7 @@ from kalshi.perps.models.fcm import (
     UpdateFCMNotionalRiskLimitRequest,
     UpdateFCMSubtraderRiskControlsRequest,
 )
+from kalshi.perps.models.orders import InstrumentTypeLiteral
 from kalshi.resources._base import (
     AsyncResource,
     SyncResource,
@@ -137,6 +138,7 @@ def _build_transfer_position_body(
     client_transfer_id: UUID | str | None,
     ticker: str | None,
     market_id: str | None,
+    instrument_type: InstrumentTypeLiteral | None,
 ) -> dict[str, object]:
     _check_request_exclusive(
         request,
@@ -148,6 +150,7 @@ def _build_transfer_position_body(
         client_transfer_id=client_transfer_id,
         ticker=ticker,
         market_id=market_id,
+        instrument_type=instrument_type,
     )
     if request is None:
         if (
@@ -177,6 +180,7 @@ def _build_transfer_position_body(
             client_transfer_id=uid,
             ticker=ticker,
             market_id=market_id,
+            instrument_type=instrument_type,
         )
     return request.model_dump(exclude_none=True, by_alias=True, mode="json")
 
@@ -403,6 +407,7 @@ class FcmResource(SyncResource):
         client_transfer_id: UUID | str,
         ticker: str | None = None,
         market_id: str | None = None,
+        instrument_type: InstrumentTypeLiteral | None = None,
         extra_headers: dict[str, str] | None = None,
     ) -> CreateMarginFCMPositionTransferResponse: ...
     def transfer_position(
@@ -417,6 +422,7 @@ class FcmResource(SyncResource):
         client_transfer_id: UUID | str | None = None,
         ticker: str | None = None,
         market_id: str | None = None,
+        instrument_type: InstrumentTypeLiteral | None = None,
         extra_headers: dict[str, str] | None = None,
     ) -> CreateMarginFCMPositionTransferResponse:
         """``POST /margin/fcm/positions/transfers`` — move a perps position.
@@ -425,7 +431,8 @@ class FcmResource(SyncResource):
         (400 until then; 409 while transfers are off for the exchange).
         Supply ``ticker`` or ``market_id`` (ticker wins if both).
         ``client_transfer_id`` is a required UUID idempotency key.
-        POST is never retried.
+        ``instrument_type`` is ``future`` (default) or ``swap``; omit so
+        the key is not sent. POST is never retried.
         """
         self._require_auth()
         body = _build_transfer_position_body(
@@ -438,6 +445,7 @@ class FcmResource(SyncResource):
             client_transfer_id=client_transfer_id,
             ticker=ticker,
             market_id=market_id,
+            instrument_type=instrument_type,
         )
         data = self._post(_POSITION_TRANSFER_PATH, json=body, extra_headers=extra_headers)
         return CreateMarginFCMPositionTransferResponse.model_validate(data)
@@ -647,6 +655,7 @@ class AsyncFcmResource(AsyncResource):
         client_transfer_id: UUID | str,
         ticker: str | None = None,
         market_id: str | None = None,
+        instrument_type: InstrumentTypeLiteral | None = None,
         extra_headers: dict[str, str] | None = None,
     ) -> CreateMarginFCMPositionTransferResponse: ...
     async def transfer_position(
@@ -661,6 +670,7 @@ class AsyncFcmResource(AsyncResource):
         client_transfer_id: UUID | str | None = None,
         ticker: str | None = None,
         market_id: str | None = None,
+        instrument_type: InstrumentTypeLiteral | None = None,
         extra_headers: dict[str, str] | None = None,
     ) -> CreateMarginFCMPositionTransferResponse:
         """Async :meth:`FcmResource.transfer_position`."""
@@ -675,6 +685,7 @@ class AsyncFcmResource(AsyncResource):
             client_transfer_id=client_transfer_id,
             ticker=ticker,
             market_id=market_id,
+            instrument_type=instrument_type,
         )
         data = await self._post(
             _POSITION_TRANSFER_PATH, json=body, extra_headers=extra_headers

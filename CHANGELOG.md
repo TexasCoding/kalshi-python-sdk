@@ -2,6 +2,55 @@
 
 All notable changes to kalshi-sdk will be documented in this file.
 
+## Unreleased
+
+Additive perps spec drift. No breaking changes. No version bump.
+
+### Added
+
+- Perps **`MarginTrade.is_auction_trade`** (`bool | None`). Spec-required;
+  kept optional so older payloads still parse. True when the trade came
+  from a market's opening auction.
+- Klear **`GetGuarantyFundBalanceResponse.pools`**
+  (`list[GuarantyFundPoolBalance] | None`). Spec-required; kept optional
+  so older payloads still parse. Each **`GuarantyFundPoolBalance`** has
+  `instrument_type` (`"future"` / `"swap"`), `amount_centicents`, and
+  nullable `updated_ts` (null for a pool you have not funded).
+- Klear **`MarginReport.report_type`** value **`"monthly_statement"`**.
+- Perps WS **`auction`** channel: `PerpsChannel.AUCTION`,
+  `subscribe_auction(tickers=...)`, **`MarginIndicativeOpeningPriceMessage`**
+  (indicative opening price; price omitted and `count` `"0.00"` when there
+  is none) and **`MarginAuctionMessage`** (opening-auction result). Auction
+  trades are not sent on `trade`.
+- Perps **`InstrumentTypeLiteral`** (`"future"` / `"swap"`) and optional
+  **`instrument_type`** on create/decrease/amend order bodies, FCM
+  position-transfer body, cancel query, and order-group create/delete/
+  reset/trigger/update_limit query. `"future"` is the server default
+  (perpetual futures); `"swap"` is required for margin event contracts.
+  Omitted when unset so existing callers are unchanged.
+- Klear **`GetSettlementEstimateByAssetClassResponse.swaps_settlement_balance_centicents`**
+  (`int | None`) and **`swaps_settlement_balance_fp`** (`DollarDecimal | None`).
+  Spec-required; kept optional so older payloads still parse.
+- Klear **`GetSettlementBalanceResponse`**: **`swaps_balance_available_centicents`**,
+  **`swaps_balance_available_fp`**, **`swaps_locked_balance_centicents`**,
+  **`swaps_locked_balance_fp`**. Spec-required; kept optional so older
+  payloads still parse. **`locked_balance_centicents`** /
+  **`locked_balance_fp`** stay optional (spec now marks them required).
+- Klear **`SettlementBalanceHistoryEntry.instrument_type`**
+  (`GuarantyFundInstrumentTypeLiteral | None`; `"future"` / `"swap"`).
+  Spec-required; kept optional so older payloads still parse.
+- Klear **`AssetClassLiteral`** value **`"FX"`**.
+
+### Docs
+
+- Perps trades `is_auction_trade`; Klear guaranty-fund `pools` and
+  monthly statements; WS `auction` channel.
+- Perps optional `instrument_type` (`"future"` default / `"swap"` for
+  margin event contracts) on orders create/cancel/decrease/amend, order
+  groups create/delete/reset/trigger/update_limit, and
+  `fcm.transfer_position`.
+- Klear swaps settlement-balance fields, history `instrument_type`, and `FX`.
+
 ## 22.25.0 — 2026-12-16
 
 Reconciles nightly spec drift (#610). Additive only. No breaking changes.

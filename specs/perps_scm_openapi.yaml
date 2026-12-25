@@ -309,7 +309,7 @@ paths:
         the 1,000 entries with the largest maintenance margin requirement;
         `omitted_subtrader_count` and `omitted_group_count` report how many
         entries of each type were left out. `user_breakdown` always aggregates
-        across all subtraders.
+        across all subtraders. The two settlement balances are reported separately for futures and swaps.
 
       responses:
         '200':
@@ -386,7 +386,7 @@ paths:
     get:
       operationId: GetSettlementBalance
       summary: Get Settlement Balance
-      description: Settlement buffer balance for the authenticated clearing member.
+      description: Available and locked settlement balances for the authenticated clearing member, reported separately for futures and swaps.
 
       responses:
         '200':
@@ -402,7 +402,7 @@ paths:
     get:
       operationId: GetGuarantyFundBalance
       summary: Get Guaranty Fund Balance
-      description: Guaranty fund contribution balance for the authenticated clearing member.
+      description: Guaranty fund contribution balance for the authenticated clearing member, in total and for each guaranty fund pool.
 
       responses:
         '200':
@@ -419,7 +419,7 @@ paths:
       operationId: GetSettlementBalanceHistory
       summary: Get Settlement Balance History
       description: |
-        Settlement balance changes for the authenticated clearing member, most recent first.
+        Settlement balance changes for the authenticated clearing member, most recent first. Each entry identifies the futures or swaps pool it changed.
         When tax is withheld, the gross settlement entry carries the settlement obligation ID and the tax debit carries the withholding obligation ID.
 
       parameters:
@@ -835,11 +835,13 @@ components:
             - interest_on_collateral_monthly
             - interest_on_collateral_monthly_fp
             - daily_statement
+            - monthly_statement
           description: >-
             Report file type. Every type is a CSV except `daily_statement`,
             the end-of-day PDF statement that lays out the same date's
             position, trade, settlement, funding, and cash files with an
-            account summary. The `_fp` variants are companion CSV files with
+            account summary, and `monthly_statement`, the same PDF for the
+            calendar month, dated at the month's last day. The `_fp` variants are companion CSV files with
             the same columns as the original report, selected monetary amounts
             formatted to 6 decimal places, and contract quantities to 2 decimal
             places. Prices, fees, and margin requirements retain their existing
@@ -872,7 +874,7 @@ components:
     AssetClass:
       type: string
       # TODO(randy): add other enums once SCMs should be aware of other asset classes
-      enum: [Crypto, Equities, Metals, Indices, Energy]
+      enum: [Crypto, Equities, Metals, Indices, Energy, FX]
       description: Asset class of the margin markets covered by this entry.
 
     ObligationInfo:
@@ -1204,7 +1206,7 @@ components:
           items: { $ref: '#/components/schemas/MaintenanceMarginLiquidationConfig' }
         subgroups:
           type: array
-          description: Partition of the asset class's active markets; positions within a subgroup are margined together.
+          description: Partition of the asset class's active markets; positions within a subgroup are margined together. For Equities, calculate funding separately per market and sum it, even within a subgroup.
           items: { type: array, items: { type: string } }
 
     GetObligationHistoryResponse:
@@ -1341,14 +1343,16 @@ components:
 
     GetSettlementEstimateByAssetClassResponse:
       type: object
-      required: [estimates, settlement_balance_centicents, settlement_balance_fp]
+      required: [estimates, settlement_balance_centicents, settlement_balance_fp, swaps_settlement_balance_centicents, swaps_settlement_balance_fp]
       properties:
         estimates:
           type: object
           description: Map of asset class to the estimated next settlement for that asset class.
           additionalProperties: { $ref: '#/components/schemas/AssetClassSettlementEstimate' }
-        settlement_balance_centicents: { type: integer, format: int64, description: Current settlement buffer balance. }
-        settlement_balance_fp: { type: string, description: settlement_balance_centicents as a fixed-point dollar string with 6 decimal places. }
+        settlement_balance_centicents: { type: integer, format: int64, description: Available futures settlement balance in centicents. }
+        settlement_balance_fp: { type: string, description: Available futures settlement balance in dollars with 6 decimal places. }
+        swaps_settlement_balance_centicents: { type: integer, format: int64, description: Available swaps settlement balance in centicents. }
+        swaps_settlement_balance_fp: { type: string, description: Available swaps settlement balance in dollars with 6 decimal places. }
 
     MarketFundingEstimate:
       type: object
@@ -1399,7 +1403,7 @@ components:
       properties:
         schedule:
           type: string
-          description: Cron expression evaluated in US Eastern Time (e.g. "0 */8 * * *" = midnight, 8AM and 4PM ET).
+          description: Cron expression evaluated in US Eastern Time (e.g. "0 */8 * * *" = midnight, 8AM, and 4PM ET).
 
     GetSettlementPricesResponse:
       type: object
@@ -1412,21 +1416,46 @@ components:
 
     GetSettlementBalanceResponse:
       type: object
-      required: [user_id, balance_available_centicents, balance_available_fp]
+      required:
+        - user_id
+        - balance_available_centicents
+        - balance_available_fp
+        - locked_balance_centicents
+        - locked_balance_fp
+        - swaps_balance_available_centicents
+        - swaps_balance_available_fp
+        - swaps_locked_balance_centicents
+        - swaps_locked_balance_fp
       properties:
         user_id: { type: string }
-        balance_available_centicents: { type: integer, format: int64, description: Settlement buffer balance. }
-        balance_available_fp: { type: string, description: balance_available_centicents as a fixed-point dollar string with 6 decimal places. }
-        locked_balance_centicents: { type: integer, format: int64, description: Locked settlement balance (e.g. pending withdrawals). }
-        locked_balance_fp: { type: string, description: locked_balance_centicents as a fixed-point dollar string with 6 decimal places. }
+        balance_available_centicents: { type: integer, format: int64, description: Available futures settlement balance in centicents. }
+        balance_available_fp: { type: string, description: Available futures settlement balance in dollars with 6 decimal places. }
+        locked_balance_centicents: { type: integer, format: int64, description: Locked futures settlement balance in centicents. }
+        locked_balance_fp: { type: string, description: Locked futures settlement balance in dollars with 6 decimal places. }
+        swaps_balance_available_centicents: { type: integer, format: int64, description: Available swaps settlement balance in centicents. }
+        swaps_balance_available_fp: { type: string, description: Available swaps settlement balance in dollars with 6 decimal places. }
+        swaps_locked_balance_centicents: { type: integer, format: int64, description: Locked swaps settlement balance in centicents. }
+        swaps_locked_balance_fp: { type: string, description: Locked swaps settlement balance in dollars with 6 decimal places. }
 
     GetGuarantyFundBalanceResponse:
       type: object
-      required: [user_id, amount_centicents, updated_ts]
+      required: [user_id, amount_centicents, updated_ts, pools]
       properties:
         user_id: { type: string }
-        amount_centicents: { type: integer, format: int64, description: Guaranty fund contribution balance. Zero when no contribution has been made yet. }
+        amount_centicents: { type: integer, format: int64, description: Guaranty fund contribution balance across every pool. Zero when no contribution has been made yet. }
         updated_ts: { type: string, format: date-time, description: Timestamp of the most recent contribution entry. }
+        pools:
+          type: array
+          description: The balance split by guaranty fund pool, with one entry for every pool. Their amounts add up to amount_centicents.
+          items: { $ref: '#/components/schemas/GuarantyFundPoolBalance' }
+
+    GuarantyFundPoolBalance:
+      type: object
+      required: [instrument_type, amount_centicents, updated_ts]
+      properties:
+        instrument_type: { type: string, enum: [future, swap], description: "The pool: future for the futures pool, swap for the swaps pool." }
+        amount_centicents: { type: integer, format: int64, description: Contribution balance held in this pool. Zero for a pool you have not funded. }
+        updated_ts: { type: string, format: date-time, nullable: true, description: "Timestamp of the pool's most recent contribution entry; null for a pool you have not funded." }
 
     GetSettlementBalanceWithdrawalResponse:
       type: object
@@ -1458,8 +1487,9 @@ components:
 
     SettlementBalanceHistoryEntry:
       type: object
-      required: [balance_delta_centicents, balance_delta_fp, locked_balance_delta_centicents, locked_balance_delta_fp, reason, business_transaction_id, created_ts]
+      required: [instrument_type, balance_delta_centicents, balance_delta_fp, locked_balance_delta_centicents, locked_balance_delta_fp, reason, business_transaction_id, created_ts]
       properties:
+        instrument_type: { type: string, enum: [future, swap], description: Settlement balance pool affected by this entry. }
         balance_delta_centicents: { type: integer, format: int64, description: Change to the settlement buffer balance. }
         balance_delta_fp: { type: string, description: balance_delta_centicents as a fixed-point dollar string with 6 decimal places. }
         locked_balance_delta_centicents: { type: integer, format: int64, description: Change to the locked settlement balance. Funds are locked during pending withdrawals. }

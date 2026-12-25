@@ -115,6 +115,15 @@ stable exchange market UUID. It may be supplied with `ticker` (ticker takes
 precedence when both are set). Omit so the key is not sent.
 `orders.create(..., subaccount=)` is optional (0 = primary). Omit so the
 key is not sent.
+Optional `instrument_type` (`"future"` default, `"swap"` for margin event
+contracts) on `orders.create` / `decrease` / `amend` (JSON body) and
+`orders.cancel` (query param). Requests for margin event contracts must
+set it. Send the same value on every request for that order. Omit so the
+key is not sent.
+The same optional `instrument_type` query param is on
+`order_groups.create` / `delete` / `reset` / `trigger` / `update_limit`
+(query, not a body field — including on `POST /margin/order_groups/create`).
+Send the same value on every request for that order group.
 `portfolio.fills()` omit `subaccount` to return rows across all
 subaccounts (subaccount-restricted API keys still only see their locked
 subaccount). Pass `subaccount=0` for the primary. `portfolio.positions()`
@@ -126,7 +135,11 @@ to retrieve public trades across all margin markets. Optional
 `is_block_trade` filters by block / non-block: omit for all trades,
 `True` for block trades only, `False` for non-block only (`"false"` is
 sent, not dropped). Each `MarginTrade` also carries optional
-`is_block_trade` (`bool | None`; `None` when the server omits the key).
+`is_block_trade` (`bool | None`; `None` when the server omits the key)
+and optional `is_auction_trade` (`bool | None`; `None` when the server
+omits the key). `is_auction_trade` is true when the trade came from a
+market's opening auction (every trade of one auction has the same
+price, and `taker_side` is always `bid`).
 
 !!! warning "Deprecated in v7.2.0 — `list_fcm` / `list_all_fcm`"
     Kalshi removed `GET /margin/fcm/orders` from the perps OpenAPI. The SDK
@@ -399,17 +412,23 @@ async with ws.connect() as session:
             print(msg.msg.funding_rate.rate, msg.msg.funding_rate.next_funding_time_ms)
 ```
 
-Nine data channels — `orderbook_delta` (snapshot + delta, sequenced), `ticker`,
-`trade`, `fill`, `user_orders`, `order_group_updates`, `corporate_actions`,
-`market_lifecycle_v2`, `exchange_status`. The connection, sequence-gap
-detection, reconnect, and backpressure machinery are reused from the
-event-contract WS stack (see [WebSocket](websockets.md)); the perps
+Ten data channels — `orderbook_delta` (snapshot + delta, sequenced), `ticker`,
+`trade`, `auction`, `fill`, `user_orders`, `order_group_updates`,
+`corporate_actions`, `market_lifecycle_v2`, `exchange_status`. The connection,
+sequence-gap detection, reconnect, and backpressure machinery are reused from
+the event-contract WS stack (see [WebSocket](websockets.md)); the perps
 orderbook is `bid` / `ask`. The prediction-only channels
 (`market_positions`, `multivariate*`, `communications`,
 `cfbenchmarks_value`) have no perps counterpart. `corporate_actions` streams
 applied split / final-settlement / ticker-change notices (cash actions are
 REST-only); subscribe with `session.subscribe(channel="corporate_actions")`.
 Upcoming and recent notices are listed by `margin.corporate_actions()`.
+`subscribe_auction(tickers=...)` yields
+`MarginIndicativeOpeningPriceMessage` when the indicative opening price
+changes in pre-open (`indicative_opening_price` omitted and `count` `"0.00"`
+when there is none) and `MarginAuctionMessage` once when the opening
+auction trades. Auction trades are not sent on `trade`. An empty market
+filter means all markets.
 `subscribe_market_lifecycle()` yields `MarginMarketLifecycleV2Message` for
 deactivation, pre-open, and activation of every margin market (`event_type`
 is `activated` or `deactivated`). The channel sends nothing when a market is
@@ -434,7 +453,8 @@ enable this endpoint for your FCM**; until then the server returns 400.
 While transfers are switched off for the exchange, requests return 409.
 POST is never retried. `client_transfer_id` is a required UUID
 idempotency key per source subtrader. Supply `ticker` or `market_id`
-(ticker wins if both).
+(ticker wins if both). Optional `instrument_type` is `"future"` (default)
+or `"swap"` for margin event contracts; omit so the key is not sent.
 
 ```python
 resp = perps.fcm.transfer_position(
@@ -463,6 +483,7 @@ from kalshi import KlearClient
 with KlearClient(admin_user_id="...", access_token="...", demo=True) as klear:
     reports = klear.margin.margin_reports(start_date="2026-01-01", end_date="2026-02-01")
     bal = klear.margin.settlement_balance()
+    gf = klear.margin.guaranty_fund_balance()
 ```
 
 Credentials can also come from the environment via `KlearClient.from_env()` (reads
@@ -476,13 +497,21 @@ asset class, and none when nothing settles. Optional `settlement_start_ts` /
 `klear.margin.settlement_balance_history()` /
 `settlement_balance_history_all()` page settlement-buffer history; optional
 `start_ts` / `end_ts` bound entry creation time. Omit a bound to leave it
-unfiltered. `klear.margin.settlement_estimate_by_asset_class()` returns
-next-settlement estimates keyed by asset class. (The singular
-`active_obligation()` / `settlement_estimate()` endpoints were removed upstream
-in the v11.0.0 reconcile.)
+unfiltered. Each history entry may include `instrument_type` (`"future"` or
+`"swap"`) for the settlement-balance pool this entry affected; `None` when
+the server omits the key. `klear.margin.settlement_estimate_by_asset_class()`
+returns next-settlement estimates keyed by asset class, plus futures
+`settlement_balance_*` and swaps `swaps_settlement_balance_*` (spec-required,
+kept optional so older payloads still parse). `klear.margin.settlement_balance()`
+returns the settlement-buffer balance: futures `balance_available_*` /
+`locked_balance_*` beside swaps `swaps_balance_available_*` /
+`swaps_locked_balance_*`. Spec marks the swaps fields and `locked_balance_*`
+required; the SDK keeps them optional (`None` when absent) so older payloads
+still parse. (The singular `active_obligation()` / `settlement_estimate()`
+endpoints were removed upstream in the v11.0.0 reconcile.)
 
 `AssetClassLiteral` is `"Crypto"`, `"Equities"`, `"Metals"`, `"Indices"`,
-or `"Energy"`. `klear.margin.settlement_prices(asset_class="Crypto", settlement_time=...)`
+`"Energy"`, or `"FX"`. `klear.margin.settlement_prices(asset_class="Crypto", settlement_time=...)`
 returns a ticker → centicents map at a settlement cycle.
 `klear.margin.estimate_maintenance_margin(asset_class="Crypto", positions=[...])`
 margins a hypothetical portfolio. Each position takes `market_ticker` and a
@@ -498,9 +527,15 @@ estimate keyed by asset class.
 `klear.margin.funding_schedule(asset_class="Crypto")` returns a cron
 expression evaluated in US Eastern Time.
 
+`klear.margin.guaranty_fund_balance()` returns the contribution
+balance. Optional `pools` (`list[GuarantyFundPoolBalance] | None`;
+spec-required, kept optional so older payloads still parse) splits the
+balance by pool (`instrument_type` `"future"` or `"swap"`). A pool you
+have not funded has `amount_centicents` 0 and `updated_ts` `null`.
 `klear.margin.member_funding_payments(funding_time=...)` returns the
 member's funding payments for one funding execution (distinct from the
 obligation-scoped `funding_payments(obligation_id)`).
+`MarginReport.report_type` includes `"monthly_statement"`.
 
 FCM-bound margin API keys:
 

@@ -35,6 +35,7 @@ from kalshi.perps.models.orders import (
     DecreaseMarginOrderResponse,
     GetMarginOrderResponse,
     GetMarginOrdersResponse,
+    InstrumentTypeLiteral,
     MarginOrder,
     SelfTradePreventionTypeLiteral,
     TimeInForceLiteral,
@@ -88,6 +89,7 @@ def _build_create_body(
     order_group_id: str | None,
     market_version: int | None,
     market_id: str | None,
+    instrument_type: InstrumentTypeLiteral | None,
 ) -> dict[str, Any]:
     _check_request_exclusive(
         request,
@@ -106,6 +108,7 @@ def _build_create_body(
         order_group_id=order_group_id,
         market_version=market_version,
         market_id=market_id,
+        instrument_type=instrument_type,
     )
     if request is None:
         if (
@@ -138,6 +141,7 @@ def _build_create_body(
             order_group_id=order_group_id,
             market_version=market_version,
             market_id=market_id,
+            instrument_type=instrument_type,
         )
     return request.model_dump(exclude_none=True, by_alias=True, mode="json")
 
@@ -147,14 +151,18 @@ def _build_decrease_body(
     *,
     reduce_by: int | float | str | None,
     reduce_to: int | float | str | None,
+    instrument_type: InstrumentTypeLiteral | None,
 ) -> dict[str, Any]:
-    _check_request_exclusive(request, reduce_by=reduce_by, reduce_to=reduce_to)
+    _check_request_exclusive(
+        request, reduce_by=reduce_by, reduce_to=reduce_to, instrument_type=instrument_type
+    )
     if request is None:
         # The model validator enforces the reduce_by/reduce_to XOR; build it
         # directly so both the kwarg and request= paths share one rule.
         request = DecreaseMarginOrderRequest(
             reduce_by=to_decimal(reduce_by) if reduce_by is not None else None,
             reduce_to=to_decimal(reduce_to) if reduce_to is not None else None,
+            instrument_type=instrument_type,
         )
     return request.model_dump(exclude_none=True, by_alias=True, mode="json")
 
@@ -170,6 +178,7 @@ def _build_amend_body(
     updated_client_order_id: str | None,
     expiration_time: int | None,
     market_id: str | None,
+    instrument_type: InstrumentTypeLiteral | None,
 ) -> dict[str, Any]:
     _check_request_exclusive(
         request,
@@ -181,6 +190,7 @@ def _build_amend_body(
         updated_client_order_id=updated_client_order_id,
         expiration_time=expiration_time,
         market_id=market_id,
+        instrument_type=instrument_type,
     )
     if request is None:
         if ticker is None or side is None or count is None:
@@ -197,6 +207,7 @@ def _build_amend_body(
             updated_client_order_id=updated_client_order_id,
             expiration_time=expiration_time,
             market_id=market_id,
+            instrument_type=instrument_type,
         )
     return request.model_dump(exclude_none=True, by_alias=True, mode="json")
 
@@ -271,6 +282,7 @@ class MarginOrdersResource(SyncResource):
         order_group_id: str | None = ...,
         market_version: int | None = ...,
         market_id: str | None = ...,
+        instrument_type: InstrumentTypeLiteral | None = ...,
         extra_headers: dict[str, str] | None = None,
     ) -> CreateMarginOrderResponse: ...
     def create(
@@ -292,6 +304,7 @@ class MarginOrdersResource(SyncResource):
         order_group_id: str | None = None,
         market_version: int | None = None,
         market_id: str | None = None,
+        instrument_type: InstrumentTypeLiteral | None = None,
         extra_headers: dict[str, str] | None = None,
     ) -> CreateMarginOrderResponse:
         """Place a new margin order (POST /margin/orders). Not retried.
@@ -304,7 +317,10 @@ class MarginOrdersResource(SyncResource):
         ``market_version_mismatch``. Omit to skip the check (server default 0).
         ``market_id`` is a stable exchange market UUID; it may be supplied
         with ``ticker`` (ticker takes precedence when both are set). Omit
-        so the key is not sent.
+        so the key is not sent. ``instrument_type`` is ``future`` (default)
+        for perpetual futures or ``swap`` for margin event contracts;
+        requests for margin event contracts must set it. Omit so the key
+        is not sent.
         """
         self._require_auth()
         body = _build_create_body(
@@ -324,6 +340,7 @@ class MarginOrdersResource(SyncResource):
             order_group_id=order_group_id,
             market_version=market_version,
             market_id=market_id,
+            instrument_type=instrument_type,
         )
         data = self._post("/margin/orders", json=body, extra_headers=extra_headers)
         return CreateMarginOrderResponse.model_validate(data)
@@ -404,11 +421,17 @@ class MarginOrdersResource(SyncResource):
         order_id: str,
         *,
         subaccount: int | None = None,
+        instrument_type: InstrumentTypeLiteral | None = None,
         extra_headers: dict[str, str] | None = None,
     ) -> CancelMarginOrderResponse:
-        """Cancel a margin order (DELETE /margin/orders/{order_id}). Not retried."""
+        """Cancel a margin order (DELETE /margin/orders/{order_id}). Not retried.
+
+        ``instrument_type`` is ``future`` (default) or ``swap``. Send the
+        same value used when the order was created. Omit so the key is
+        not sent.
+        """
         self._require_auth()
-        params = _params(subaccount=subaccount)
+        params = _params(subaccount=subaccount, instrument_type=instrument_type)
         data = self._delete(
             f"/margin/orders/{_seg(order_id, name='order_id')}",
             params=params,
@@ -448,6 +471,7 @@ class MarginOrdersResource(SyncResource):
         *,
         reduce_by: int | float | str | None = ...,
         reduce_to: int | float | str | None = ...,
+        instrument_type: InstrumentTypeLiteral | None = ...,
         subaccount: int | None = ...,
         extra_headers: dict[str, str] | None = None,
     ) -> DecreaseMarginOrderResponse: ...
@@ -458,16 +482,24 @@ class MarginOrdersResource(SyncResource):
         request: DecreaseMarginOrderRequest | None = None,
         reduce_by: int | float | str | None = None,
         reduce_to: int | float | str | None = None,
+        instrument_type: InstrumentTypeLiteral | None = None,
         subaccount: int | None = None,
         extra_headers: dict[str, str] | None = None,
     ) -> DecreaseMarginOrderResponse:
         """Decrease a margin order's size (POST /margin/orders/{order_id}/decrease).
 
         Exactly one of ``reduce_by`` / ``reduce_to`` is required (enforced by
-        the request model). ``subaccount`` is a query param. Not retried.
+        the request model). ``subaccount`` is a query param. ``instrument_type``
+        is ``future`` (default) or ``swap`` and is sent in the body; omit so
+        the key is not sent. Not retried.
         """
         self._require_auth()
-        body = _build_decrease_body(request, reduce_by=reduce_by, reduce_to=reduce_to)
+        body = _build_decrease_body(
+            request,
+            reduce_by=reduce_by,
+            reduce_to=reduce_to,
+            instrument_type=instrument_type,
+        )
         params = _params(subaccount=subaccount)
         data = self._post(
             f"/margin/orders/{_seg(order_id, name='order_id')}/decrease",
@@ -499,6 +531,7 @@ class MarginOrdersResource(SyncResource):
         updated_client_order_id: str | None = ...,
         expiration_time: int | None = ...,
         market_id: str | None = ...,
+        instrument_type: InstrumentTypeLiteral | None = ...,
         subaccount: int | None = ...,
         extra_headers: dict[str, str] | None = None,
     ) -> AmendMarginOrderResponse: ...
@@ -515,6 +548,7 @@ class MarginOrdersResource(SyncResource):
         updated_client_order_id: str | None = None,
         expiration_time: int | None = None,
         market_id: str | None = None,
+        instrument_type: InstrumentTypeLiteral | None = None,
         subaccount: int | None = None,
         extra_headers: dict[str, str] | None = None,
     ) -> AmendMarginOrderResponse:
@@ -529,7 +563,8 @@ class MarginOrdersResource(SyncResource):
         removes the expiry (good-till-canceled). A nonzero value must be in
         the future. ``market_id`` is a stable exchange market UUID; it may
         be supplied with ``ticker`` (ticker takes precedence when both are
-        set). Omit so the key is not sent.
+        set). Omit so the key is not sent. ``instrument_type`` is ``future``
+        (default) or ``swap``; omit so the key is not sent.
         """
         self._require_auth()
         body = _build_amend_body(
@@ -542,6 +577,7 @@ class MarginOrdersResource(SyncResource):
             updated_client_order_id=updated_client_order_id,
             expiration_time=expiration_time,
             market_id=market_id,
+            instrument_type=instrument_type,
         )
         params = _params(subaccount=subaccount)
         data = self._post(
@@ -652,6 +688,7 @@ class AsyncMarginOrdersResource(AsyncResource):
         order_group_id: str | None = ...,
         market_version: int | None = ...,
         market_id: str | None = ...,
+        instrument_type: InstrumentTypeLiteral | None = ...,
         extra_headers: dict[str, str] | None = None,
     ) -> CreateMarginOrderResponse: ...
     async def create(
@@ -673,6 +710,7 @@ class AsyncMarginOrdersResource(AsyncResource):
         order_group_id: str | None = None,
         market_version: int | None = None,
         market_id: str | None = None,
+        instrument_type: InstrumentTypeLiteral | None = None,
         extra_headers: dict[str, str] | None = None,
     ) -> CreateMarginOrderResponse:
         """Place a new margin order. See :meth:`MarginOrdersResource.create`."""
@@ -694,6 +732,7 @@ class AsyncMarginOrdersResource(AsyncResource):
             order_group_id=order_group_id,
             market_version=market_version,
             market_id=market_id,
+            instrument_type=instrument_type,
         )
         data = await self._post("/margin/orders", json=body, extra_headers=extra_headers)
         return CreateMarginOrderResponse.model_validate(data)
@@ -772,11 +811,12 @@ class AsyncMarginOrdersResource(AsyncResource):
         order_id: str,
         *,
         subaccount: int | None = None,
+        instrument_type: InstrumentTypeLiteral | None = None,
         extra_headers: dict[str, str] | None = None,
     ) -> CancelMarginOrderResponse:
         """Cancel a margin order. Not retried."""
         self._require_auth()
-        params = _params(subaccount=subaccount)
+        params = _params(subaccount=subaccount, instrument_type=instrument_type)
         data = await self._delete(
             f"/margin/orders/{_seg(order_id, name='order_id')}",
             params=params,
@@ -813,6 +853,7 @@ class AsyncMarginOrdersResource(AsyncResource):
         *,
         reduce_by: int | float | str | None = ...,
         reduce_to: int | float | str | None = ...,
+        instrument_type: InstrumentTypeLiteral | None = ...,
         subaccount: int | None = ...,
         extra_headers: dict[str, str] | None = None,
     ) -> DecreaseMarginOrderResponse: ...
@@ -823,12 +864,18 @@ class AsyncMarginOrdersResource(AsyncResource):
         request: DecreaseMarginOrderRequest | None = None,
         reduce_by: int | float | str | None = None,
         reduce_to: int | float | str | None = None,
+        instrument_type: InstrumentTypeLiteral | None = None,
         subaccount: int | None = None,
         extra_headers: dict[str, str] | None = None,
     ) -> DecreaseMarginOrderResponse:
         """Decrease a margin order's size. See :meth:`MarginOrdersResource.decrease`."""
         self._require_auth()
-        body = _build_decrease_body(request, reduce_by=reduce_by, reduce_to=reduce_to)
+        body = _build_decrease_body(
+            request,
+            reduce_by=reduce_by,
+            reduce_to=reduce_to,
+            instrument_type=instrument_type,
+        )
         params = _params(subaccount=subaccount)
         data = await self._post(
             f"/margin/orders/{_seg(order_id, name='order_id')}/decrease",
@@ -860,6 +907,7 @@ class AsyncMarginOrdersResource(AsyncResource):
         updated_client_order_id: str | None = ...,
         expiration_time: int | None = ...,
         market_id: str | None = ...,
+        instrument_type: InstrumentTypeLiteral | None = ...,
         subaccount: int | None = ...,
         extra_headers: dict[str, str] | None = None,
     ) -> AmendMarginOrderResponse: ...
@@ -876,6 +924,7 @@ class AsyncMarginOrdersResource(AsyncResource):
         updated_client_order_id: str | None = None,
         expiration_time: int | None = None,
         market_id: str | None = None,
+        instrument_type: InstrumentTypeLiteral | None = None,
         subaccount: int | None = None,
         extra_headers: dict[str, str] | None = None,
     ) -> AmendMarginOrderResponse:
@@ -891,6 +940,7 @@ class AsyncMarginOrdersResource(AsyncResource):
             updated_client_order_id=updated_client_order_id,
             expiration_time=expiration_time,
             market_id=market_id,
+            instrument_type=instrument_type,
         )
         params = _params(subaccount=subaccount)
         data = await self._post(

@@ -1328,6 +1328,10 @@ PERPS_SCM_CONTRACT_MAP: list[ContractEntry] = [
         spec_schema="GetGuarantyFundBalanceResponse",
     ),
     ContractEntry(
+        sdk_model="kalshi.perps.klear.models.margin.GuarantyFundPoolBalance",
+        spec_schema="GuarantyFundPoolBalance",
+    ),
+    ContractEntry(
         sdk_model="kalshi.perps.klear.models.margin.WithdrawSettlementBalanceResponse",
         spec_schema="WithdrawSettlementBalanceResponse",
     ),

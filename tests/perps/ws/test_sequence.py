@@ -23,7 +23,15 @@ def test_should_track_only_perps_sequenced_channels() -> None:
     assert t.should_track("orderbook_snapshot")
     assert t.should_track("order_group_updates")
     # Non-sequenced perps channels pass through untracked.
-    for ch in ("ticker", "trade", "fill", "user_order", "user_orders"):
+    for ch in (
+        "ticker",
+        "trade",
+        "auction",
+        "indicative_opening_price",
+        "fill",
+        "user_order",
+        "user_orders",
+    ):
         assert not t.should_track(ch)
 
 

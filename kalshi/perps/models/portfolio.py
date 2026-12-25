@@ -136,6 +136,11 @@ class MarginTrade(BaseModel):
     # key is absent) so fixtures and payloads from before the field
     # still validate. See PERPS_EXCLUSIONS.
     is_block_trade: bool | None = None
+    # Spec marks is_auction_trade required. Kept optional (None when the
+    # key is absent) so fixtures and payloads from before the field
+    # still validate. See PERPS_EXCLUSIONS. True if this trade came from
+    # a market's opening auction.
+    is_auction_trade: bool | None = None
 
     model_config = {"extra": "allow"}
 

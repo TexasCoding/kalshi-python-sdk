@@ -42,6 +42,10 @@ from kalshi.perps.ws.backpressure import OverflowStrategy
 from kalshi.perps.ws.channels import PerpsSubscriptionManager
 from kalshi.perps.ws.connection import ConnectionState, PerpsConnectionManager
 from kalshi.perps.ws.dispatch import PerpsMessageDispatcher
+from kalshi.perps.ws.models.auction import (
+    MarginAuctionMessage,
+    MarginIndicativeOpeningPriceMessage,
+)
 from kalshi.perps.ws.models.control import PerpsErrorResponse, SubscriptionEntry
 from kalshi.perps.ws.models.exchange_status import MarginExchangeStatusMessage
 from kalshi.perps.ws.models.fill import MarginFillMessage
@@ -671,6 +675,28 @@ class PerpsWebSocket:
             params["market_tickers"] = tickers
         return await self._do_subscribe(
             "trade", params=params,
+            overflow=OverflowStrategy.DROP_OLDEST, maxsize=maxsize,
+        )
+
+    async def subscribe_auction(
+        self,
+        *,
+        tickers: builtins.list[str] | None = None,
+        maxsize: int = 1000,
+    ) -> AsyncIterator[MarginIndicativeOpeningPriceMessage | MarginAuctionMessage]:
+        """Subscribe to ``auction`` (indicative opening price and auction result).
+
+        Yields :class:`MarginIndicativeOpeningPriceMessage` while resting
+        orders would cross in pre-open, and :class:`MarginAuctionMessage`
+        once when the opening auction trades. Auction trades are not sent
+        on ``trade``. Not sequence-gap tracked, so overflow is
+        ``DROP_OLDEST``.
+        """
+        params: dict[str, Any] = {}
+        if tickers:
+            params["market_tickers"] = tickers
+        return await self._do_subscribe(
+            "auction", params=params,
             overflow=OverflowStrategy.DROP_OLDEST, maxsize=maxsize,
         )
 

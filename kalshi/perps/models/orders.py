@@ -38,6 +38,13 @@ TimeInForceLiteral = Literal["fill_or_kill", "good_till_canceled", "immediate_or
 SelfTradePreventionTypeLiteral = Literal["taker_at_cross", "maker"]
 """Self-trade prevention behavior. Spec ``SelfTradePreventionType`` (line 1578)."""
 
+InstrumentTypeLiteral = Literal["future", "swap"]
+"""Product of the market. Spec ``InstrumentType``.
+
+``future`` (default) for perpetual futures; ``swap`` for margin event
+contracts. Requests for margin event contracts must set it.
+"""
+
 OrderSourceLiteral = Literal["user", "system"]
 """Order source — user-placed or system (liquidation). Spec ``OrderSource`` (line 2036)."""
 
@@ -99,6 +106,10 @@ class CreateMarginOrderRequest(BaseModel):
     # ticker takes precedence when both are provided. Omit (None) so
     # exclude_none drops the key.
     market_id: str | None = None
+    # Product of the market: ``future`` (default) or ``swap``. Omit so
+    # exclude_none drops the key. Required on the wire for margin event
+    # contracts.
+    instrument_type: InstrumentTypeLiteral | None = None
 
 
 class DecreaseMarginOrderRequest(BaseModel):
@@ -117,6 +128,9 @@ class DecreaseMarginOrderRequest(BaseModel):
     # only rejects negatives.
     reduce_by: FixedPointCount | None = Field(default=None, gt=0)
     reduce_to: FixedPointCount | None = Field(default=None, ge=0)
+    # Product of the market: ``future`` (default) or ``swap``. Omit so
+    # exclude_none drops the key.
+    instrument_type: InstrumentTypeLiteral | None = None
 
     @model_validator(mode="after")
     def _enforce_reduce_xor(self) -> DecreaseMarginOrderRequest:
@@ -156,6 +170,9 @@ class AmendMarginOrderRequest(BaseModel):
     # ticker takes precedence when both are provided. Omit (None) so
     # exclude_none drops the key.
     market_id: str | None = None
+    # Product of the market: ``future`` (default) or ``swap``. Omit so
+    # exclude_none drops the key.
+    instrument_type: InstrumentTypeLiteral | None = None
 
 
 # ── Response models (extra="allow") ──────────────────────────────────────────

@@ -2402,6 +2402,14 @@ PERPS_EXCLUSIONS: dict[tuple[str, str], Exclusion] = {
         ),
         kind="server_omits_despite_required",
     ),
+    ("kalshi.perps.models.portfolio.MarginTrade", "is_auction_trade"): Exclusion(
+        reason=(
+            "spec marks is_auction_trade required; the SDK keeps it optional "
+            "(None when absent) so payloads and fixtures predating the field "
+            "still validate and the change ships as a minor release."
+        ),
+        kind="server_omits_despite_required",
+    ),
     ("kalshi.perps.ws.models.trade.MarginTradePayload", "is_block_trade"): Exclusion(
         reason=(
             "AsyncAPI marks is_block_trade required; the SDK keeps it optional "
@@ -2596,6 +2604,17 @@ PERPS_EXCLUSIONS: dict[tuple[str, str], Exclusion] = {
         reason="client-side page cap, no wire counterpart",
         kind="client_only",
     ),
+    (
+        "kalshi.perps.klear.models.margin.GetGuarantyFundBalanceResponse",
+        "pools",
+    ): Exclusion(
+        reason=(
+            "spec marks pools required; the SDK keeps it optional "
+            "(None when absent) so payloads and fixtures predating the field "
+            "still validate and the change ships as a minor release."
+        ),
+        kind="server_omits_despite_required",
+    ),
     ("kalshi.perps.klear.models.margin.ObligationEntry", "obligation_type"): Exclusion(
         reason=(
             "spec marks obligation_type required; the SDK keeps it optional "
@@ -2634,6 +2653,103 @@ PERPS_EXCLUSIONS: dict[tuple[str, str], Exclusion] = {
             "spec marks withholding_reason required; the SDK keeps it optional "
             "(None when absent) so payloads and fixtures predating the field "
             "still validate and the change ships as a minor release (22.19.0)."
+        ),
+        kind="server_omits_despite_required",
+    ),
+    (
+        "kalshi.perps.klear.models.margin.GetSettlementEstimateByAssetClassResponse",
+        "swaps_settlement_balance_centicents",
+    ): Exclusion(
+        reason=(
+            "spec marks swaps_settlement_balance_centicents required; the SDK keeps it optional "
+            "(None when absent) so payloads and fixtures predating the field "
+            "still validate and the change ships as a minor release."
+        ),
+        kind="server_omits_despite_required",
+    ),
+    (
+        "kalshi.perps.klear.models.margin.GetSettlementEstimateByAssetClassResponse",
+        "swaps_settlement_balance_fp",
+    ): Exclusion(
+        reason=(
+            "spec marks swaps_settlement_balance_fp required; the SDK keeps it optional "
+            "(None when absent) so payloads and fixtures predating the field "
+            "still validate and the change ships as a minor release."
+        ),
+        kind="server_omits_despite_required",
+    ),
+    (
+        "kalshi.perps.klear.models.margin.GetSettlementBalanceResponse",
+        "swaps_balance_available_centicents",
+    ): Exclusion(
+        reason=(
+            "spec marks swaps_balance_available_centicents required; the SDK keeps it optional "
+            "(None when absent) so payloads and fixtures predating the field "
+            "still validate and the change ships as a minor release."
+        ),
+        kind="server_omits_despite_required",
+    ),
+    (
+        "kalshi.perps.klear.models.margin.GetSettlementBalanceResponse",
+        "swaps_balance_available_fp",
+    ): Exclusion(
+        reason=(
+            "spec marks swaps_balance_available_fp required; the SDK keeps it optional "
+            "(None when absent) so payloads and fixtures predating the field "
+            "still validate and the change ships as a minor release."
+        ),
+        kind="server_omits_despite_required",
+    ),
+    (
+        "kalshi.perps.klear.models.margin.GetSettlementBalanceResponse",
+        "swaps_locked_balance_centicents",
+    ): Exclusion(
+        reason=(
+            "spec marks swaps_locked_balance_centicents required; the SDK keeps it optional "
+            "(None when absent) so payloads and fixtures predating the field "
+            "still validate and the change ships as a minor release."
+        ),
+        kind="server_omits_despite_required",
+    ),
+    (
+        "kalshi.perps.klear.models.margin.GetSettlementBalanceResponse",
+        "swaps_locked_balance_fp",
+    ): Exclusion(
+        reason=(
+            "spec marks swaps_locked_balance_fp required; the SDK keeps it optional "
+            "(None when absent) so payloads and fixtures predating the field "
+            "still validate and the change ships as a minor release."
+        ),
+        kind="server_omits_despite_required",
+    ),
+    (
+        "kalshi.perps.klear.models.margin.GetSettlementBalanceResponse",
+        "locked_balance_centicents",
+    ): Exclusion(
+        reason=(
+            "spec now marks locked_balance_centicents required; the SDK keeps it optional "
+            "(None when absent) as before so older payloads still validate."
+        ),
+        kind="server_omits_despite_required",
+    ),
+    (
+        "kalshi.perps.klear.models.margin.GetSettlementBalanceResponse",
+        "locked_balance_fp",
+    ): Exclusion(
+        reason=(
+            "spec now marks locked_balance_fp required; the SDK keeps it optional "
+            "(None when absent) as before so older payloads still validate."
+        ),
+        kind="server_omits_despite_required",
+    ),
+    (
+        "kalshi.perps.klear.models.margin.SettlementBalanceHistoryEntry",
+        "instrument_type",
+    ): Exclusion(
+        reason=(
+            "spec marks instrument_type required; the SDK keeps it optional "
+            "(None when absent) so payloads and fixtures predating the field "
+            "still validate and the change ships as a minor release."
         ),
         kind="server_omits_despite_required",
     ),

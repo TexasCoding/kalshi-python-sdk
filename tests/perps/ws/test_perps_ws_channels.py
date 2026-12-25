@@ -16,6 +16,10 @@ import pytest
 
 from kalshi.perps.config import PerpsConfig
 from kalshi.perps.ws import PerpsWebSocket
+from kalshi.perps.ws.models.auction import (
+    MarginAuctionMessage,
+    MarginIndicativeOpeningPriceMessage,
+)
 from kalshi.perps.ws.models.exchange_status import MarginExchangeStatusMessage
 from kalshi.perps.ws.models.fill import MarginFillMessage
 from kalshi.perps.ws.models.market_lifecycle import MarginMarketLifecycleV2Message
@@ -136,6 +140,74 @@ async def test_subscribe_trade_yields_typed_message(
         frame = await asyncio.wait_for(stream.__anext__(), timeout=2.0)
         assert isinstance(frame, MarginTradeMessage)
         assert frame.msg.taker_side == "ask"
+
+
+async def test_subscribe_auction_with_tickers_yields_typed_messages(
+    fake_perps_ws: FakePerpsWS, perps_ws_config: PerpsConfig, perps_auth
+) -> None:
+    ws = PerpsWebSocket(auth=perps_auth, config=perps_ws_config)
+    async with ws.connect() as session:
+        stream = await session.subscribe_auction(tickers=["KXNVDAPERP"])
+        sid = await _sid(fake_perps_ws)
+        cmd = fake_perps_ws.received_commands[-1]
+        assert cmd["params"]["channels"] == ["auction"]
+        assert cmd["params"]["market_tickers"] == ["KXNVDAPERP"]
+
+        await fake_perps_ws.send_to_all({
+            "type": "indicative_opening_price",
+            "sid": sid,
+            "seq": 2,
+            "sending_ts_ms": 1792000860150,
+            "msg": {
+                "market_ticker": "KXNVDAPERP",
+                "indicative_opening_price": "101.0000",
+                "count": "10.00",
+                "ts_ms": 1792000860123,
+            },
+        })
+        iop = await asyncio.wait_for(stream.__anext__(), timeout=2.0)
+        assert isinstance(iop, MarginIndicativeOpeningPriceMessage)
+        assert iop.msg.indicative_opening_price == Decimal("101.0000")
+
+        await fake_perps_ws.send_to_all({
+            "type": "auction",
+            "sid": sid,
+            "seq": 3,
+            "msg": {
+                "market_ticker": "KXNVDAPERP",
+                "price": "101.0000",
+                "count": "10.00",
+                "ts_ms": 1792000900123,
+            },
+        })
+        result = await asyncio.wait_for(stream.__anext__(), timeout=2.0)
+        assert isinstance(result, MarginAuctionMessage)
+        assert result.msg.price == Decimal("101.0000")
+
+
+async def test_subscribe_auction_without_tickers(
+    fake_perps_ws: FakePerpsWS, perps_ws_config: PerpsConfig, perps_auth
+) -> None:
+    ws = PerpsWebSocket(auth=perps_auth, config=perps_ws_config)
+    async with ws.connect() as session:
+        stream = await session.subscribe_auction()
+        sid = await _sid(fake_perps_ws)
+        cmd = fake_perps_ws.received_commands[-1]
+        assert cmd["params"]["channels"] == ["auction"]
+        assert "market_tickers" not in cmd["params"]
+        await fake_perps_ws.send_to_all({
+            "type": "indicative_opening_price",
+            "sid": sid,
+            "msg": {
+                "market_ticker": "KXNVDAPERP",
+                "count": "0.00",
+                "ts_ms": 1792000880123,
+            },
+        })
+        frame = await asyncio.wait_for(stream.__anext__(), timeout=2.0)
+        assert isinstance(frame, MarginIndicativeOpeningPriceMessage)
+        assert frame.msg.indicative_opening_price is None
+        assert frame.msg.count == Decimal("0.00")
 
 
 async def test_subscribe_fill_yields_typed_message(

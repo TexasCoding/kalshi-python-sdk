@@ -23,6 +23,12 @@ from typing import Any
 import pytest
 from pydantic import BaseModel, ValidationError
 
+from kalshi.perps.ws.models.auction import (
+    MarginAuctionMessage,
+    MarginAuctionPayload,
+    MarginIndicativeOpeningPriceMessage,
+    MarginIndicativeOpeningPricePayload,
+)
 from kalshi.perps.ws.models.exchange_status import (
     MarginExchangeStatusMessage,
     MarginExchangeStatusPayload,
@@ -77,6 +83,11 @@ _PAYLOAD_MODELS: dict[str, tuple[type[BaseModel], type[BaseModel]]] = {
     ),
     "marginTickerPayload": (MarginTickerMessage, MarginTickerPayload),
     "marginTradePayload": (MarginTradeMessage, MarginTradePayload),
+    "marginIndicativeOpeningPricePayload": (
+        MarginIndicativeOpeningPriceMessage,
+        MarginIndicativeOpeningPricePayload,
+    ),
+    "marginAuctionPayload": (MarginAuctionMessage, MarginAuctionPayload),
     "marginFillPayload": (MarginFillMessage, MarginFillPayload),
     "marginMarketLifecycleV2Payload": (
         MarginMarketLifecycleV2Message,
@@ -151,6 +162,8 @@ class TestPayloadDriftGuard:
             "marginOrderbookDeltaPayload",
             "orderGroupUpdatesPayload",
             "marginTradePayload",
+            "marginIndicativeOpeningPricePayload",
+            "marginAuctionPayload",
             "marginMarketLifecycleV2Payload",
             "marginExchangeStatusPayload",
         ):
@@ -536,6 +549,96 @@ class TestTrade:
             MarginTradeMessage.model_validate(frame)
 
 
+class TestAuction:
+    def test_parses_spec_crossed_example(self) -> None:
+        spec = _load_spec()
+        example = spec["components"]["messages"]["indicativeOpeningPrice"]["examples"][
+            0
+        ]["payload"]
+        msg = MarginIndicativeOpeningPriceMessage.model_validate(example)
+        assert msg.type == "indicative_opening_price"
+        assert msg.sid == 14
+        assert msg.seq == 2
+        assert msg.sending_ts_ms == 1792000860150
+        assert msg.msg.market_ticker == "KXNVDAPERP"
+        assert msg.msg.indicative_opening_price == Decimal("101.0000")
+        assert isinstance(msg.msg.indicative_opening_price, Decimal)
+        assert msg.msg.count == Decimal("10.00")
+        assert isinstance(msg.msg.count, Decimal)
+        assert msg.msg.ts_ms == 1792000860123
+
+    def test_parses_spec_withdrawn_example(self) -> None:
+        spec = _load_spec()
+        example = spec["components"]["messages"]["indicativeOpeningPrice"]["examples"][
+            1
+        ]["payload"]
+        msg = MarginIndicativeOpeningPriceMessage.model_validate(example)
+        assert msg.msg.indicative_opening_price is None
+        assert msg.msg.count == Decimal("0.00")
+        assert msg.msg.market_ticker == "KXNVDAPERP"
+        assert msg.sending_ts_ms == 1792000880150
+
+    def test_indicative_opening_price_missing_count_raises(self) -> None:
+        with pytest.raises(ValidationError):
+            MarginIndicativeOpeningPriceMessage.model_validate(
+                {
+                    "type": "indicative_opening_price",
+                    "sid": 14,
+                    "seq": 2,
+                    "msg": {
+                        "market_ticker": "KXNVDAPERP",
+                        "indicative_opening_price": "101.0000",
+                        "ts_ms": 1792000860123,
+                    },
+                }
+            )
+
+    def test_parses_spec_auction_example(self) -> None:
+        spec = _load_spec()
+        example = spec["components"]["messages"]["auction"]["examples"][0]["payload"]
+        msg = MarginAuctionMessage.model_validate(example)
+        assert msg.type == "auction"
+        assert msg.sid == 14
+        assert msg.seq == 3
+        assert msg.sending_ts_ms == 1792000900150
+        assert msg.msg.market_ticker == "KXNVDAPERP"
+        assert msg.msg.price == Decimal("101.0000")
+        assert isinstance(msg.msg.price, Decimal)
+        assert msg.msg.count == Decimal("10.00")
+        assert msg.msg.ts_ms == 1792000900123
+
+    def test_auction_missing_price_raises(self) -> None:
+        with pytest.raises(ValidationError):
+            MarginAuctionMessage.model_validate(
+                {
+                    "type": "auction",
+                    "sid": 14,
+                    "seq": 3,
+                    "msg": {
+                        "market_ticker": "KXNVDAPERP",
+                        "count": "10.00",
+                        "ts_ms": 1792000900123,
+                    },
+                }
+            )
+
+    def test_auction_omitted_seq_and_sending_ts(self) -> None:
+        msg = MarginAuctionMessage.model_validate(
+            {
+                "type": "auction",
+                "sid": 14,
+                "msg": {
+                    "market_ticker": "KXNVDAPERP",
+                    "price": "101.0000",
+                    "count": "10.00",
+                    "ts_ms": 1792000900123,
+                },
+            }
+        )
+        assert msg.seq is None
+        assert msg.sending_ts_ms is None
+
+
 class TestFill:
     def _frame(self) -> dict[str, Any]:
         return {
@@ -901,6 +1004,8 @@ class TestDispatcherRegistration:
             "orderbook_delta": MarginOrderbookDeltaMessage,
             "ticker": MarginTickerMessage,
             "trade": MarginTradeMessage,
+            "indicative_opening_price": MarginIndicativeOpeningPriceMessage,
+            "auction": MarginAuctionMessage,
             "fill": MarginFillMessage,
             "user_order": MarginUserOrderMessage,
             "order_group_updates": OrderGroupUpdatesMessage,
@@ -917,6 +1022,7 @@ class TestSubscribeHelpers:
             "subscribe_orderbook_delta",
             "subscribe_ticker",
             "subscribe_trade",
+            "subscribe_auction",
             "subscribe_fill",
             "subscribe_user_orders",
             "subscribe_order_group",
