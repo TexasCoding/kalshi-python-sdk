@@ -52,6 +52,7 @@ from kalshi.models.communications import (
     RFQBatchQuote,
     RFQBatchQuoteEntry,
 )
+from kalshi.models.multivariate import TickerPair
 from kalshi.resources.communications import (
     AsyncCommunicationsResource,
     AsyncQuotesResource,
@@ -2431,6 +2432,63 @@ class TestRFQBatchModels:
         with pytest.raises(ValidationError):
             RFQBatchAcceptLimit(rfq_id="rfq-1", bid=Decimal("0.5"), phantom=1)  # type: ignore[call-arg]
 
+    def test_create_rfq_batch_request_accepts_120_children(self) -> None:
+        children = [CreateRFQBatchChild(market_ticker=f"MKT-{i}") for i in range(120)]
+        req = CreateRFQBatchRequest(children=children)
+        body = req.model_dump(exclude_none=True, by_alias=True, mode="json")
+        assert len(body["children"]) == 120
+        assert body["children"][0] == {"market_ticker": "MKT-0"}
+        assert body["children"][119] == {"market_ticker": "MKT-119"}
+
+    def test_create_rfq_batch_child_accepts_7_selected_markets(self) -> None:
+        legs = [
+            TickerPair(event_ticker=f"E{i}", market_ticker=f"M{i}", side="yes")
+            for i in range(7)
+        ]
+        child = CreateRFQBatchChild(selected_markets=legs)
+        body = child.model_dump(exclude_none=True, by_alias=True, mode="json")
+        assert len(body["selected_markets"]) == 7
+        assert body["selected_markets"][0] == {
+            "event_ticker": "E0",
+            "market_ticker": "M0",
+            "side": "yes",
+        }
+        assert body["selected_markets"][6]["market_ticker"] == "M6"
+
+    def test_create_rfq_batch_quote_request_accepts_120_quotes(self) -> None:
+        quotes = [
+            RFQBatchQuoteEntry(
+                rfq_id=f"rfq-{i}", yes_bid=Decimal("0.50"), no_bid=Decimal("0.50")
+            )
+            for i in range(120)
+        ]
+        req = CreateRFQBatchQuoteRequest(quotes=quotes, rest_remainder=True)
+        body = req.model_dump(exclude_none=True, by_alias=True, mode="json")
+        assert len(body["quotes"]) == 120
+        assert body["quotes"][119]["rfq_id"] == "rfq-119"
+
+    def test_accept_rfq_batch_request_accepts_120_min_bids(self) -> None:
+        req = AcceptRFQBatchRequest(
+            accepted_side="yes",
+            min_bids=[
+                RFQBatchAcceptLimit(rfq_id=f"rfq-{i}", bid=Decimal("0.50"))
+                for i in range(120)
+            ],
+        )
+        body = req.model_dump(exclude_none=True, by_alias=True, mode="json")
+        assert len(body["min_bids"]) == 120
+        assert body["min_bids"][119] == {"rfq_id": "rfq-119", "bid_dollars": "0.50"}
+
+    def test_rfq_batch_parses_120_child_rfqs(self) -> None:
+        rfqs = [
+            {**_MINIMAL_RFQ, "id": f"rfq-{i}", "market_ticker": f"MKT-{i}"}
+            for i in range(120)
+        ]
+        batch = RFQBatch.model_validate({**_MINIMAL_RFQ_BATCH, "rfqs": rfqs})
+        assert len(batch.rfqs) == 120
+        assert batch.rfqs[0].id == "rfq-0"
+        assert batch.rfqs[119].id == "rfq-119"
+
 
 class TestListRFQBatches:
     @respx.mock
@@ -2480,6 +2538,23 @@ class TestListRFQBatches:
         respx.get(_BATCH_URL).mock(return_value=httpx.Response(500, json={"message": "boom"}))
         with pytest.raises(KalshiServerError):
             comms.rfq_batches.list()
+
+    @respx.mock
+    def test_single_batch_with_120_child_rfqs_parses(
+        self, comms: CommunicationsResource
+    ) -> None:
+        rfqs = [
+            {**_MINIMAL_RFQ, "id": f"rfq-{i}", "market_ticker": f"MKT-{i}"}
+            for i in range(120)
+        ]
+        payload = {**_MINIMAL_RFQ_BATCH, "rfqs": rfqs}
+        respx.get(_BATCH_URL).mock(
+            return_value=httpx.Response(200, json={"rfq_batches": [payload]})
+        )
+        page = comms.rfq_batches.list()
+        assert len(page.items) == 1
+        assert len(page.items[0].rfqs) == 120
+        assert page.items[0].rfqs[119].id == "rfq-119"
 
 
 class TestGetRFQBatch:
@@ -2572,6 +2647,40 @@ class TestCreateRFQBatch:
         respx.post(_BATCH_URL).mock(return_value=httpx.Response(400, json={"message": "bad"}))
         with pytest.raises(KalshiValidationError):
             comms.rfq_batches.create(children=_CHILDREN)
+
+    @respx.mock
+    def test_sends_120_children(self, comms: CommunicationsResource) -> None:
+        children = [CreateRFQBatchChild(market_ticker=f"MKT-{i}") for i in range(120)]
+        route = respx.post(_BATCH_URL).mock(
+            return_value=httpx.Response(201, json={"rfq_batch": _MINIMAL_RFQ_BATCH})
+        )
+        comms.rfq_batches.create(children=children)
+        body = json.loads(route.calls[0].request.content)
+        assert len(body["children"]) == 120
+        assert body["children"][0] == {"market_ticker": "MKT-0"}
+        assert body["children"][119] == {"market_ticker": "MKT-119"}
+
+    @respx.mock
+    def test_sends_7_selected_markets(self, comms: CommunicationsResource) -> None:
+        legs = [
+            TickerPair(event_ticker=f"E{i}", market_ticker=f"M{i}", side="yes")
+            for i in range(7)
+        ]
+        route = respx.post(_BATCH_URL).mock(
+            return_value=httpx.Response(201, json={"rfq_batch": _MINIMAL_RFQ_BATCH})
+        )
+        comms.rfq_batches.create(
+            children=[CreateRFQBatchChild(selected_markets=legs)],
+            mve_collection_ticker="COL-1",
+        )
+        body = json.loads(route.calls[0].request.content)
+        assert len(body["children"][0]["selected_markets"]) == 7
+        assert body["children"][0]["selected_markets"][6] == {
+            "event_ticker": "E6",
+            "market_ticker": "M6",
+            "side": "yes",
+        }
+        assert body["mve_collection_ticker"] == "COL-1"
 
 
 class TestDeleteRFQBatch:

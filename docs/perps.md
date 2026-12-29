@@ -362,12 +362,19 @@ tier limits in the same shape as the prediction API's `client.account.limits()`
 `grants` list of `ApiUsageLevelGrant`).
 
 `perps.margin.corporate_actions()` (`GET /margin/corporate_actions`) lists
-scheduled notices and notices updated in the last seven days. Optional
+scheduled notices and notices updated in the last 30 days. Optional
 `ticker` / `market_id` filters; omit both for all margin markets. Public
-market data (no auth). Scheduled, applied, and lapsed notices include
-exactly one terms object matching `type` (`cash`, `split`,
-`final_settlement`, or `ticker_change`). Cancelled notices omit terms and
-`execution_time`. Amounts are `DollarDecimal` US dollar strings.
+market data (no auth). Scheduled and applied notices include exactly one
+terms object matching `type` (`cash`, `split`, `final_settlement`, or
+`ticker_change`). Cancelled notices omit terms and `execution_time`.
+`status` still accepts the legacy value `lapsed` so stored or older
+notices parse. Cash terms may include `adjust_mark_price`,
+`halts_trading`, `halt_time` (omitted when trading continues), and
+`reopen_time`. Split terms may include `halts_trading` (always true for
+stock splits when present), `halt_time`, and `reopen_time`. Spec marks
+the halt flags required; the SDK keeps them optional (`None` when
+absent) so older payloads still parse. Amounts are `DollarDecimal` US
+dollar strings.
 
 ```python
 notices = perps.margin.corporate_actions(ticker="AAPL-PERP")
@@ -499,7 +506,12 @@ asset class, and none when nothing settles. Optional `settlement_start_ts` /
 `start_ts` / `end_ts` bound entry creation time. Omit a bound to leave it
 unfiltered. Each history entry may include `instrument_type` (`"future"` or
 `"swap"`) for the settlement-balance pool this entry affected; `None` when
-the server omits the key. `klear.margin.settlement_estimate_by_asset_class()`
+the server omits the key. `collateral_balance_deltas` is a map keyed by
+instrument ID (`SettlementCollateralBalanceDelta` with required
+`balance_delta_fp` / `locked_balance_delta_fp` native-unit strings). Spec
+marks it required; the SDK keeps it optional (`None` when absent) so older
+payloads still parse. Swaps return an empty map, which is preserved as `{}`,
+distinct from `None`. `klear.margin.settlement_estimate_by_asset_class()`
 returns next-settlement estimates keyed by asset class, plus futures
 `settlement_balance_*` and swaps `swaps_settlement_balance_*` (spec-required,
 kept optional so older payloads still parse). `klear.margin.settlement_balance()`
@@ -507,8 +519,16 @@ returns the settlement-buffer balance: futures `balance_available_*` /
 `locked_balance_*` beside swaps `swaps_balance_available_*` /
 `swaps_locked_balance_*`. Spec marks the swaps fields and `locked_balance_*`
 required; the SDK keeps them optional (`None` when absent) so older payloads
-still parse. (The singular `active_obligation()` / `settlement_estimate()`
-endpoints were removed upstream in the v11.0.0 reconcile.)
+still parse. Both the estimate and the balance responses may include
+`collateral_balances`, a map keyed by instrument ID
+(`SettlementCollateralBalance` with required `balance_available_fp` /
+`locked_balance_fp` native-unit strings, 6 decimal places, before valuation
+or haircuts, including USD). The USD entry includes the futures cash shown
+in the top-level fields; count it only once. Spec marks the map required;
+the SDK keeps it optional so older payloads still parse. An empty map is
+preserved as `{}`, distinct from `None`. (The singular `active_obligation()`
+/ `settlement_estimate()` endpoints were removed upstream in the v11.0.0
+reconcile.)
 
 `AssetClassLiteral` is `"Crypto"`, `"Equities"`, `"Metals"`, `"Indices"`,
 `"Energy"`, or `"FX"`. `klear.margin.settlement_prices(asset_class="Crypto", settlement_time=...)`

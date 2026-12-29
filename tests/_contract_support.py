@@ -2657,6 +2657,43 @@ PERPS_EXCLUSIONS: dict[tuple[str, str], Exclusion] = {
         kind="server_omits_despite_required",
     ),
     (
+        "kalshi.perps.models.margin_account.MarginCorporateActionCashTerms",
+        "adjust_mark_price",
+    ): Exclusion(
+        reason=(
+            "spec marks adjust_mark_price required; the SDK keeps it optional "
+            "(None when absent) so older payloads still parse. Live production "
+            "GET /margin/corporate_actions on 2026-12-29 returned cash terms "
+            "without this field."
+        ),
+        kind="server_omits_despite_required",
+    ),
+    (
+        "kalshi.perps.models.margin_account.MarginCorporateActionCashTerms",
+        "halts_trading",
+    ): Exclusion(
+        reason=(
+            "spec marks halts_trading required; the SDK keeps it optional "
+            "(None when absent) so older payloads still parse. Live production "
+            "GET /margin/corporate_actions on 2026-12-29 returned cash terms "
+            "without this field."
+        ),
+        kind="server_omits_despite_required",
+    ),
+    (
+        "kalshi.perps.models.margin_account.MarginCorporateActionSplitTerms",
+        "halts_trading",
+    ): Exclusion(
+        reason=(
+            "spec marks halts_trading required (always true for stock splits); "
+            "the SDK keeps it optional (None when absent) so older payloads "
+            "still parse. Live production GET /margin/corporate_actions on "
+            "2026-12-29 returned cash terms without the matching required "
+            "cash halt fields; split notices follow the same optional shape."
+        ),
+        kind="server_omits_despite_required",
+    ),
+    (
         "kalshi.perps.klear.models.margin.GetSettlementEstimateByAssetClassResponse",
         "swaps_settlement_balance_centicents",
     ): Exclusion(
@@ -2750,6 +2787,42 @@ PERPS_EXCLUSIONS: dict[tuple[str, str], Exclusion] = {
             "spec marks instrument_type required; the SDK keeps it optional "
             "(None when absent) so payloads and fixtures predating the field "
             "still validate and the change ships as a minor release."
+        ),
+        kind="server_omits_despite_required",
+    ),
+    (
+        "kalshi.perps.klear.models.margin.GetSettlementBalanceResponse",
+        "collateral_balances",
+    ): Exclusion(
+        reason=(
+            "spec marks collateral_balances required; the SDK keeps it optional "
+            "(None when absent) so payloads and fixtures predating the field "
+            "still validate. Empty maps are preserved as empty maps, distinct "
+            "from None."
+        ),
+        kind="server_omits_despite_required",
+    ),
+    (
+        "kalshi.perps.klear.models.margin.GetSettlementEstimateByAssetClassResponse",
+        "collateral_balances",
+    ): Exclusion(
+        reason=(
+            "spec marks collateral_balances required; the SDK keeps it optional "
+            "(None when absent) so payloads and fixtures predating the field "
+            "still validate. Empty maps are preserved as empty maps, distinct "
+            "from None."
+        ),
+        kind="server_omits_despite_required",
+    ),
+    (
+        "kalshi.perps.klear.models.margin.SettlementBalanceHistoryEntry",
+        "collateral_balance_deltas",
+    ): Exclusion(
+        reason=(
+            "spec marks collateral_balance_deltas required; the SDK keeps it "
+            "optional (None when absent) so payloads and fixtures predating "
+            "the field still validate. Empty maps (swaps) are preserved as "
+            "empty maps, distinct from None."
         ),
         kind="server_omits_despite_required",
     ),

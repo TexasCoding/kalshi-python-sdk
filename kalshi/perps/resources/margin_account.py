@@ -103,7 +103,7 @@ class MarginAccountResource(SyncResource):
         market_id: str | None = None,
         extra_headers: dict[str, str] | None = None,
     ) -> GetMarginCorporateActionsResponse:
-        """Scheduled notices and notices updated in the last seven days.
+        """Scheduled notices and notices updated in the last 30 days.
 
         ``GET /margin/corporate_actions``. Public market data — no auth.
         Optional ``ticker`` / ``market_id`` filter to one market; omit both

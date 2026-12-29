@@ -252,9 +252,15 @@ client.communications.block_trade_proposals.reject(proposal_id)
 ## RFQ batches (v22.3.0)
 
 `client.communications.rfq_batches` backs `/communications/rfq_batches` —
-request quotes on several combo markets at once. Makers quote the whole
-batch; each child is accepted from whichever maker quotes it best on your
-side. Accepting fills every child or none.
+request quotes on several combo markets at once. A batch has 2 to 120
+child RFQs drawn from at most 7 distinct legs. All combos must be on one
+exchange index. You can have at most 2 open RFQ batches (a batch being
+confirmed or executed no longer counts); with `replace_existing`, creating
+a batch closes your oldest open batch instead of failing. RFQ batches and
+single RFQs do not count against each other's limits. Makers quote the
+whole batch; each child is accepted from whichever maker quotes it best
+on your side. Accepting fills every child or none. The SDK does not
+enforce the 120 / 7 local limits.
 
 ```python
 # Create a batch of two combos. Size the batch, or set contracts /
@@ -295,8 +301,10 @@ client.communications.rfq_batches.quotes.confirm(batch_id, quote.id)
 ```
 
 `list()` / `list_all()` are cursor-paginated (max 20 batches per page).
-`quotes.list()` is not paginated — it returns the batch quotes visible to
-you on that one batch.
+The first batch is returned in full even if it exceeds 100 child RFQs.
+Additional batches are included only while the total stays at or below
+100. `quotes.list()` is not paginated — it returns the batch quotes
+visible to you on that one batch.
 
 Prices on create-quote entries use `yes_bid` / `no_bid` (no `_dollars`
 suffix), matching `quotes.create()`. Accept `min_bids` use Python name

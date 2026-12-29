@@ -53,6 +53,8 @@ from kalshi.perps.klear.models.margin import (
     ObligationEntry,
     ObligationReceiveInfo,
     SettlementBalanceHistoryEntry,
+    SettlementCollateralBalance,
+    SettlementCollateralBalanceDelta,
     SettlementDetail,
     SettlementEstimate,
     WithdrawSettlementBalanceRequest,
@@ -2714,3 +2716,126 @@ class TestSwapsSettlementBalanceAndInstrumentType:
         assert "FX" in get_args(AssetClassLiteral)
         parsed = ObligationEntry.model_validate(_obligation() | {"asset_class": "FX"})
         assert parsed.asset_class == "FX"
+
+
+# --------------------------------------------------------------------------- #
+# Settlement collateral maps
+# --------------------------------------------------------------------------- #
+
+
+def _collateral_entry() -> dict[str, str]:
+    return {"balance_available_fp": "100.000000", "locked_balance_fp": "25.000000"}
+
+
+def _collateral_delta_entry() -> dict[str, str]:
+    return {"balance_delta_fp": "-0.050000", "locked_balance_delta_fp": "0.050000"}
+
+
+class TestSettlementCollateralBalances:
+    def test_balance_parses_collateral_map(self) -> None:
+        parsed = GetSettlementBalanceResponse.model_validate(
+            {
+                "user_id": "u1",
+                "balance_available_centicents": 1_000_000,
+                "collateral_balances": {
+                    "USD": _collateral_entry(),
+                    "BTC": {
+                        "balance_available_fp": "1.250000",
+                        "locked_balance_fp": "0.000000",
+                    },
+                },
+            }
+        )
+        assert parsed.collateral_balances is not None
+        usd = parsed.collateral_balances["USD"]
+        assert isinstance(usd, SettlementCollateralBalance)
+        assert usd.balance_available_fp == Decimal("100")
+        assert usd.locked_balance_fp == Decimal("25")
+        assert parsed.collateral_balances["BTC"].balance_available_fp == Decimal("1.25")
+
+    def test_estimate_parses_collateral_map(self) -> None:
+        parsed = GetSettlementEstimateByAssetClassResponse.model_validate(
+            {
+                "estimates": {},
+                "settlement_balance_centicents": 50,
+                "collateral_balances": {"USD": _collateral_entry()},
+            }
+        )
+        assert parsed.collateral_balances is not None
+        assert parsed.collateral_balances["USD"].locked_balance_fp == Decimal("25")
+
+    def test_history_parses_collateral_deltas(self) -> None:
+        parsed = SettlementBalanceHistoryEntry.model_validate(
+            _balance_history_entry()
+            | {"collateral_balance_deltas": {"USD": _collateral_delta_entry()}}
+        )
+        assert parsed.collateral_balance_deltas is not None
+        delta = parsed.collateral_balance_deltas["USD"]
+        assert isinstance(delta, SettlementCollateralBalanceDelta)
+        assert delta.balance_delta_fp == Decimal("-0.05")
+        assert delta.locked_balance_delta_fp == Decimal("0.05")
+
+    def test_older_payloads_omit_collateral_maps(self) -> None:
+        balance = GetSettlementBalanceResponse.model_validate(
+            {"user_id": "u1", "balance_available_centicents": 1_000_000}
+        )
+        assert balance.collateral_balances is None
+        estimate = GetSettlementEstimateByAssetClassResponse.model_validate(
+            {"estimates": {}, "settlement_balance_centicents": 50}
+        )
+        assert estimate.collateral_balances is None
+        history = SettlementBalanceHistoryEntry.model_validate(_balance_history_entry())
+        assert history.collateral_balance_deltas is None
+
+    def test_empty_collateral_maps_preserved(self) -> None:
+        balance = GetSettlementBalanceResponse.model_validate(
+            {
+                "user_id": "u1",
+                "balance_available_centicents": 1,
+                "collateral_balances": {},
+            }
+        )
+        assert balance.collateral_balances == {}
+        estimate = GetSettlementEstimateByAssetClassResponse.model_validate(
+            {
+                "estimates": {},
+                "settlement_balance_centicents": 50,
+                "collateral_balances": {},
+            }
+        )
+        assert estimate.collateral_balances == {}
+        history = SettlementBalanceHistoryEntry.model_validate(
+            _balance_history_entry() | {"collateral_balance_deltas": {}}
+        )
+        assert history.collateral_balance_deltas == {}
+
+    def test_missing_nested_required_fields_raise(self) -> None:
+        with pytest.raises(ValidationError):
+            SettlementCollateralBalance.model_validate({"balance_available_fp": "1.0"})
+        with pytest.raises(ValidationError):
+            SettlementCollateralBalanceDelta.model_validate(
+                {"locked_balance_delta_fp": "1.0"}
+            )
+        with pytest.raises(ValidationError):
+            GetSettlementBalanceResponse.model_validate(
+                {
+                    "user_id": "u1",
+                    "balance_available_centicents": 1,
+                    "collateral_balances": {"USD": {}},
+                }
+            )
+
+    def test_invalid_collateral_entry_raises(self) -> None:
+        with pytest.raises(ValidationError):
+            GetSettlementBalanceResponse.model_validate(
+                {
+                    "user_id": "u1",
+                    "balance_available_centicents": 1,
+                    "collateral_balances": {"USD": "not-an-object"},
+                }
+            )
+        with pytest.raises(ValidationError):
+            SettlementBalanceHistoryEntry.model_validate(
+                _balance_history_entry()
+                | {"collateral_balance_deltas": {"USD": "not-an-object"}}
+            )

@@ -40,6 +40,43 @@ Additive perps spec drift. No breaking changes. No version bump.
   (`GuarantyFundInstrumentTypeLiteral | None`; `"future"` / `"swap"`).
   Spec-required; kept optional so older payloads still parse.
 - Klear **`AssetClassLiteral`** value **`"FX"`**.
+- Perps **`MarginCorporateActionCashTerms`**: **`adjust_mark_price`**,
+  **`halts_trading`** (`bool | None`; spec-required, kept optional so
+  older payloads still parse), **`halt_time`**, **`reopen_time`**
+  (`AwareDatetime | None`; spec-optional). Live production
+  `GET /margin/corporate_actions` on 2026-12-29 returned cash terms
+  without the required halt fields.
+- Perps **`MarginCorporateActionSplitTerms`**: **`halts_trading`**
+  (`bool | None`; spec-required, always true for stock splits when
+  present; kept optional so older payloads still parse), **`halt_time`**,
+  **`reopen_time`**.
+- Klear **`SettlementCollateralBalance`** (`balance_available_fp` /
+  `locked_balance_fp`, required `FixedPointCount` native-unit strings)
+  and **`SettlementCollateralBalanceDelta`** (`balance_delta_fp` /
+  `locked_balance_delta_fp`). Nested on **`collateral_balances`**
+  (`GetSettlementBalanceResponse`,
+  `GetSettlementEstimateByAssetClassResponse`) and
+  **`collateral_balance_deltas`** (`SettlementBalanceHistoryEntry`).
+  Maps keyed by instrument ID. Spec-required; kept optional
+  (`dict | None = None`) so older payloads still parse. Empty maps are
+  preserved as empty maps, distinct from `None`. Swaps history returns
+  an empty map. The USD entry includes the futures cash shown in the
+  top-level fields; count it only once.
+
+### Changed
+
+- Perps `GET /margin/corporate_actions` returns scheduled notices and
+  notices updated in the last 30 days (was seven). `status` no longer
+  lists `"lapsed"` in the spec; the SDK retains `"lapsed"` on
+  `MarginCorporateActionStatusLiteral` as a legacy value so stored or
+  older notices still parse.
+- Core RFQ batches: `CreateRFQBatchRequest.children`,
+  `CreateRFQBatchQuoteRequest.quotes`, and
+  `AcceptRFQBatchRequest.min_bids` allow up to 120 items (was 57);
+  `CreateRFQBatchChild.selected_markets` allows up to 7 (was 6).
+  `GET /communications/rfq_batches` returns the first batch in full even
+  if it exceeds 100 child RFQs. The SDK does not enforce these local
+  limits.
 
 ### Docs
 
@@ -50,6 +87,10 @@ Additive perps spec drift. No breaking changes. No version bump.
   groups create/delete/reset/trigger/update_limit, and
   `fcm.transfer_position`.
 - Klear swaps settlement-balance fields, history `instrument_type`, and `FX`.
+- Perps corporate-action halt fields, 30-day notice window, and legacy
+  `"lapsed"` status; Klear settlement collateral maps.
+- RFQ batch limits (120 children / 7 legs) and list-page first-batch
+  exception for >100 child RFQs.
 
 ## 22.25.0 — 2026-12-16
 
