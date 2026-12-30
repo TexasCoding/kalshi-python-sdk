@@ -232,14 +232,20 @@ class FcmResource(SyncResource):
         subtrader_id: str,
         market_ticker: str | None = None,
         asset_class: FCMAssetClassLiteral | None = None,
+        instrument_type: InstrumentTypeLiteral | None = None,
         extra_headers: dict[str, str] | None = None,
     ) -> GetFCMSubtraderRiskControlsResponse:
-        """``GET /margin/fcm/subtraders/risk_controls`` — list IM caps."""
+        """``GET /margin/fcm/subtraders/risk_controls`` — list IM caps.
+
+        ``instrument_type`` is a query param (``future`` default / ``swap``);
+        omit so the key is not sent.
+        """
         self._require_auth()
         params = _params(
             subtrader_id=subtrader_id,
             market_ticker=market_ticker,
             asset_class=asset_class,
+            instrument_type=instrument_type,
         )
         data = self._get(_RISK_CONTROLS_PATH, params=params, extra_headers=extra_headers)
         return GetFCMSubtraderRiskControlsResponse.model_validate(data)
@@ -249,6 +255,7 @@ class FcmResource(SyncResource):
         self,
         *,
         request: UpdateFCMSubtraderRiskControlsRequest,
+        instrument_type: InstrumentTypeLiteral | None = ...,
         extra_headers: dict[str, str] | None = None,
     ) -> None: ...
     @overload
@@ -259,6 +266,7 @@ class FcmResource(SyncResource):
         im_cap: Decimal,
         market_ticker: str | None = None,
         asset_class: FCMAssetClassLiteral | None = None,
+        instrument_type: InstrumentTypeLiteral | None = ...,
         extra_headers: dict[str, str] | None = None,
     ) -> None: ...
     def update_risk_controls(
@@ -269,9 +277,13 @@ class FcmResource(SyncResource):
         im_cap: Decimal | None = None,
         market_ticker: str | None = None,
         asset_class: FCMAssetClassLiteral | None = None,
+        instrument_type: InstrumentTypeLiteral | None = None,
         extra_headers: dict[str, str] | None = None,
     ) -> None:
-        """``PUT /margin/fcm/subtraders/risk_controls`` — set an IM cap."""
+        """``PUT /margin/fcm/subtraders/risk_controls`` — set an IM cap.
+
+        ``instrument_type`` is a query param, not a body field.
+        """
         self._require_auth()
         body = _build_update_risk_controls_body(
             request,
@@ -280,7 +292,10 @@ class FcmResource(SyncResource):
             market_ticker=market_ticker,
             asset_class=asset_class,
         )
-        self._put(_RISK_CONTROLS_PATH, json=body, extra_headers=extra_headers)
+        params = _params(instrument_type=instrument_type)
+        self._put(
+            _RISK_CONTROLS_PATH, params=params, json=body, extra_headers=extra_headers
+        )
 
     def delete_risk_controls(
         self,
@@ -288,14 +303,20 @@ class FcmResource(SyncResource):
         subtrader_id: str,
         market_ticker: str | None = None,
         asset_class: FCMAssetClassLiteral | None = None,
+        instrument_type: InstrumentTypeLiteral | None = None,
         extra_headers: dict[str, str] | None = None,
     ) -> None:
-        """``DELETE /margin/fcm/subtraders/risk_controls`` — remove an IM cap."""
+        """``DELETE /margin/fcm/subtraders/risk_controls`` — remove an IM cap.
+
+        Not retried. ``instrument_type`` is a query param; omit so the key
+        is not sent.
+        """
         self._require_auth()
         params = _params(
             subtrader_id=subtrader_id,
             market_ticker=market_ticker,
             asset_class=asset_class,
+            instrument_type=instrument_type,
         )
         self._delete(_RISK_CONTROLS_PATH, params=params, extra_headers=extra_headers)
 
@@ -304,6 +325,7 @@ class FcmResource(SyncResource):
         self,
         *,
         request: UpdateFCMNotionalRiskLimitRequest,
+        instrument_type: InstrumentTypeLiteral | None = ...,
         extra_headers: dict[str, str] | None = None,
     ) -> None: ...
     @overload
@@ -311,6 +333,7 @@ class FcmResource(SyncResource):
         self,
         *,
         notional_value_risk_limit: Decimal,
+        instrument_type: InstrumentTypeLiteral | None = ...,
         extra_headers: dict[str, str] | None = None,
     ) -> None: ...
     def update_notional_risk_limit(
@@ -318,37 +341,57 @@ class FcmResource(SyncResource):
         *,
         request: UpdateFCMNotionalRiskLimitRequest | None = None,
         notional_value_risk_limit: Decimal | None = None,
+        instrument_type: InstrumentTypeLiteral | None = None,
         extra_headers: dict[str, str] | None = None,
     ) -> None:
         """``PUT /margin/fcm/notional_risk_limit`` — set the member's account limit.
 
         Not retried. Returns no body (``EmptyResponse``).
+        ``instrument_type`` is a query param, not a body field.
         """
         self._require_auth()
         body = _build_update_notional_risk_limit_body(
             request, notional_value_risk_limit=notional_value_risk_limit
         )
-        self._put(_NOTIONAL_RISK_LIMIT_PATH, json=body, extra_headers=extra_headers)
+        params = _params(instrument_type=instrument_type)
+        self._put(
+            _NOTIONAL_RISK_LIMIT_PATH,
+            params=params,
+            json=body,
+            extra_headers=extra_headers,
+        )
 
     def delete_notional_risk_limit(
-        self, *, extra_headers: dict[str, str] | None = None
+        self,
+        *,
+        instrument_type: InstrumentTypeLiteral | None = None,
+        extra_headers: dict[str, str] | None = None,
     ) -> None:
         """``DELETE /margin/fcm/notional_risk_limit`` — clear the member-set limit.
 
         Not retried. A Kalshi-set limit on the account stays in force.
+        ``instrument_type`` is a query param; omit so the key is not sent.
         """
         self._require_auth()
-        self._delete(_NOTIONAL_RISK_LIMIT_PATH, extra_headers=extra_headers)
+        params = _params(instrument_type=instrument_type)
+        self._delete(
+            _NOTIONAL_RISK_LIMIT_PATH, params=params, extra_headers=extra_headers
+        )
 
     def get_im_cap(
-        self, *, extra_headers: dict[str, str] | None = None
+        self,
+        *,
+        instrument_type: InstrumentTypeLiteral | None = None,
+        extra_headers: dict[str, str] | None = None,
     ) -> GetFCMIMCapResponse:
         """``GET /margin/fcm/im_cap`` — account-level initial margin cap.
 
         ``im_cap`` and ``current_im`` are omitted when unset or unavailable.
+        ``instrument_type`` is a query param; omit so the key is not sent.
         """
         self._require_auth()
-        data = self._get(_IM_CAP_PATH, extra_headers=extra_headers)
+        params = _params(instrument_type=instrument_type)
+        data = self._get(_IM_CAP_PATH, params=params, extra_headers=extra_headers)
         return GetFCMIMCapResponse.model_validate(data)
 
     @overload
@@ -356,6 +399,7 @@ class FcmResource(SyncResource):
         self,
         *,
         request: UpdateFCMIMCapRequest,
+        instrument_type: InstrumentTypeLiteral | None = ...,
         extra_headers: dict[str, str] | None = None,
     ) -> None: ...
     @overload
@@ -363,6 +407,7 @@ class FcmResource(SyncResource):
         self,
         *,
         im_cap: Decimal,
+        instrument_type: InstrumentTypeLiteral | None = ...,
         extra_headers: dict[str, str] | None = None,
     ) -> None: ...
     def update_im_cap(
@@ -370,23 +415,33 @@ class FcmResource(SyncResource):
         *,
         request: UpdateFCMIMCapRequest | None = None,
         im_cap: Decimal | None = None,
+        instrument_type: InstrumentTypeLiteral | None = None,
         extra_headers: dict[str, str] | None = None,
     ) -> None:
         """``PUT /margin/fcm/im_cap`` — set the member's account-level IM cap.
 
         Not retried. Returns no body (``EmptyResponse``).
+        ``instrument_type`` is a query param, not a body field.
         """
         self._require_auth()
         body = _build_update_im_cap_body(request, im_cap=im_cap)
-        self._put(_IM_CAP_PATH, json=body, extra_headers=extra_headers)
+        params = _params(instrument_type=instrument_type)
+        self._put(_IM_CAP_PATH, params=params, json=body, extra_headers=extra_headers)
 
-    def delete_im_cap(self, *, extra_headers: dict[str, str] | None = None) -> None:
+    def delete_im_cap(
+        self,
+        *,
+        instrument_type: InstrumentTypeLiteral | None = None,
+        extra_headers: dict[str, str] | None = None,
+    ) -> None:
         """``DELETE /margin/fcm/im_cap`` — clear the account-level IM cap.
 
         Not retried. Orders are then checked as if the account had no cap.
+        ``instrument_type`` is a query param; omit so the key is not sent.
         """
         self._require_auth()
-        self._delete(_IM_CAP_PATH, extra_headers=extra_headers)
+        params = _params(instrument_type=instrument_type)
+        self._delete(_IM_CAP_PATH, params=params, extra_headers=extra_headers)
 
     @overload
     def transfer_position(
@@ -493,6 +548,7 @@ class AsyncFcmResource(AsyncResource):
         subtrader_id: str,
         market_ticker: str | None = None,
         asset_class: FCMAssetClassLiteral | None = None,
+        instrument_type: InstrumentTypeLiteral | None = None,
         extra_headers: dict[str, str] | None = None,
     ) -> GetFCMSubtraderRiskControlsResponse:
         """Async :meth:`FcmResource.risk_controls`."""
@@ -501,6 +557,7 @@ class AsyncFcmResource(AsyncResource):
             subtrader_id=subtrader_id,
             market_ticker=market_ticker,
             asset_class=asset_class,
+            instrument_type=instrument_type,
         )
         data = await self._get(_RISK_CONTROLS_PATH, params=params, extra_headers=extra_headers)
         return GetFCMSubtraderRiskControlsResponse.model_validate(data)
@@ -510,6 +567,7 @@ class AsyncFcmResource(AsyncResource):
         self,
         *,
         request: UpdateFCMSubtraderRiskControlsRequest,
+        instrument_type: InstrumentTypeLiteral | None = ...,
         extra_headers: dict[str, str] | None = None,
     ) -> None: ...
     @overload
@@ -520,6 +578,7 @@ class AsyncFcmResource(AsyncResource):
         im_cap: Decimal,
         market_ticker: str | None = None,
         asset_class: FCMAssetClassLiteral | None = None,
+        instrument_type: InstrumentTypeLiteral | None = ...,
         extra_headers: dict[str, str] | None = None,
     ) -> None: ...
     async def update_risk_controls(
@@ -530,6 +589,7 @@ class AsyncFcmResource(AsyncResource):
         im_cap: Decimal | None = None,
         market_ticker: str | None = None,
         asset_class: FCMAssetClassLiteral | None = None,
+        instrument_type: InstrumentTypeLiteral | None = None,
         extra_headers: dict[str, str] | None = None,
     ) -> None:
         """Async :meth:`FcmResource.update_risk_controls`."""
@@ -541,7 +601,10 @@ class AsyncFcmResource(AsyncResource):
             market_ticker=market_ticker,
             asset_class=asset_class,
         )
-        await self._put(_RISK_CONTROLS_PATH, json=body, extra_headers=extra_headers)
+        params = _params(instrument_type=instrument_type)
+        await self._put(
+            _RISK_CONTROLS_PATH, params=params, json=body, extra_headers=extra_headers
+        )
 
     async def delete_risk_controls(
         self,
@@ -549,6 +612,7 @@ class AsyncFcmResource(AsyncResource):
         subtrader_id: str,
         market_ticker: str | None = None,
         asset_class: FCMAssetClassLiteral | None = None,
+        instrument_type: InstrumentTypeLiteral | None = None,
         extra_headers: dict[str, str] | None = None,
     ) -> None:
         """Async :meth:`FcmResource.delete_risk_controls`."""
@@ -557,6 +621,7 @@ class AsyncFcmResource(AsyncResource):
             subtrader_id=subtrader_id,
             market_ticker=market_ticker,
             asset_class=asset_class,
+            instrument_type=instrument_type,
         )
         await self._delete(_RISK_CONTROLS_PATH, params=params, extra_headers=extra_headers)
 
@@ -565,6 +630,7 @@ class AsyncFcmResource(AsyncResource):
         self,
         *,
         request: UpdateFCMNotionalRiskLimitRequest,
+        instrument_type: InstrumentTypeLiteral | None = ...,
         extra_headers: dict[str, str] | None = None,
     ) -> None: ...
     @overload
@@ -572,6 +638,7 @@ class AsyncFcmResource(AsyncResource):
         self,
         *,
         notional_value_risk_limit: Decimal,
+        instrument_type: InstrumentTypeLiteral | None = ...,
         extra_headers: dict[str, str] | None = None,
     ) -> None: ...
     async def update_notional_risk_limit(
@@ -579,6 +646,7 @@ class AsyncFcmResource(AsyncResource):
         *,
         request: UpdateFCMNotionalRiskLimitRequest | None = None,
         notional_value_risk_limit: Decimal | None = None,
+        instrument_type: InstrumentTypeLiteral | None = None,
         extra_headers: dict[str, str] | None = None,
     ) -> None:
         """Async :meth:`FcmResource.update_notional_risk_limit`."""
@@ -586,21 +654,37 @@ class AsyncFcmResource(AsyncResource):
         body = _build_update_notional_risk_limit_body(
             request, notional_value_risk_limit=notional_value_risk_limit
         )
-        await self._put(_NOTIONAL_RISK_LIMIT_PATH, json=body, extra_headers=extra_headers)
+        params = _params(instrument_type=instrument_type)
+        await self._put(
+            _NOTIONAL_RISK_LIMIT_PATH,
+            params=params,
+            json=body,
+            extra_headers=extra_headers,
+        )
 
     async def delete_notional_risk_limit(
-        self, *, extra_headers: dict[str, str] | None = None
+        self,
+        *,
+        instrument_type: InstrumentTypeLiteral | None = None,
+        extra_headers: dict[str, str] | None = None,
     ) -> None:
         """Async :meth:`FcmResource.delete_notional_risk_limit`."""
         self._require_auth()
-        await self._delete(_NOTIONAL_RISK_LIMIT_PATH, extra_headers=extra_headers)
+        params = _params(instrument_type=instrument_type)
+        await self._delete(
+            _NOTIONAL_RISK_LIMIT_PATH, params=params, extra_headers=extra_headers
+        )
 
     async def get_im_cap(
-        self, *, extra_headers: dict[str, str] | None = None
+        self,
+        *,
+        instrument_type: InstrumentTypeLiteral | None = None,
+        extra_headers: dict[str, str] | None = None,
     ) -> GetFCMIMCapResponse:
         """Async :meth:`FcmResource.get_im_cap`."""
         self._require_auth()
-        data = await self._get(_IM_CAP_PATH, extra_headers=extra_headers)
+        params = _params(instrument_type=instrument_type)
+        data = await self._get(_IM_CAP_PATH, params=params, extra_headers=extra_headers)
         return GetFCMIMCapResponse.model_validate(data)
 
     @overload
@@ -608,6 +692,7 @@ class AsyncFcmResource(AsyncResource):
         self,
         *,
         request: UpdateFCMIMCapRequest,
+        instrument_type: InstrumentTypeLiteral | None = ...,
         extra_headers: dict[str, str] | None = None,
     ) -> None: ...
     @overload
@@ -615,6 +700,7 @@ class AsyncFcmResource(AsyncResource):
         self,
         *,
         im_cap: Decimal,
+        instrument_type: InstrumentTypeLiteral | None = ...,
         extra_headers: dict[str, str] | None = None,
     ) -> None: ...
     async def update_im_cap(
@@ -622,19 +708,27 @@ class AsyncFcmResource(AsyncResource):
         *,
         request: UpdateFCMIMCapRequest | None = None,
         im_cap: Decimal | None = None,
+        instrument_type: InstrumentTypeLiteral | None = None,
         extra_headers: dict[str, str] | None = None,
     ) -> None:
         """Async :meth:`FcmResource.update_im_cap`."""
         self._require_auth()
         body = _build_update_im_cap_body(request, im_cap=im_cap)
-        await self._put(_IM_CAP_PATH, json=body, extra_headers=extra_headers)
+        params = _params(instrument_type=instrument_type)
+        await self._put(
+            _IM_CAP_PATH, params=params, json=body, extra_headers=extra_headers
+        )
 
     async def delete_im_cap(
-        self, *, extra_headers: dict[str, str] | None = None
+        self,
+        *,
+        instrument_type: InstrumentTypeLiteral | None = None,
+        extra_headers: dict[str, str] | None = None,
     ) -> None:
         """Async :meth:`FcmResource.delete_im_cap`."""
         self._require_auth()
-        await self._delete(_IM_CAP_PATH, extra_headers=extra_headers)
+        params = _params(instrument_type=instrument_type)
+        await self._delete(_IM_CAP_PATH, params=params, extra_headers=extra_headers)
 
     @overload
     async def transfer_position(

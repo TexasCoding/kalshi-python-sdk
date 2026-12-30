@@ -124,6 +124,14 @@ The same optional `instrument_type` query param is on
 `order_groups.create` / `delete` / `reset` / `trigger` / `update_limit`
 (query, not a body field — including on `POST /margin/order_groups/create`).
 Send the same value on every request for that order group.
+It is also a query param (not a body field) on FCM
+`risk_controls` / `update_risk_controls` / `delete_risk_controls`,
+`update_notional_risk_limit` / `delete_notional_risk_limit`,
+`get_im_cap` / `update_im_cap` / `delete_im_cap`,
+`margin.balance` / `margin.notional_risk_limit`, and
+`transfers.create_subaccount`. `"future"` selects the futures account
+(server default); `"swap"` selects the swaps account. Omit so the key
+is not sent.
 `portfolio.fills()` omit `subaccount` to return rows across all
 subaccounts (subaccount-restricted API keys still only see their locked
 subaccount). Pass `subaccount=0` for the primary. `portfolio.positions()`

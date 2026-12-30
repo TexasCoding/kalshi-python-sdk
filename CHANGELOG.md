@@ -28,6 +28,13 @@ Additive perps spec drift. No breaking changes. No version bump.
   reset/trigger/update_limit query. `"future"` is the server default
   (perpetual futures); `"swap"` is required for margin event contracts.
   Omitted when unset so existing callers are unchanged.
+- Perps optional **`instrument_type`** query param (`"future"` default /
+  `"swap"`) on FCM `risk_controls` / `update_risk_controls` /
+  `delete_risk_controls`, `update_notional_risk_limit` /
+  `delete_notional_risk_limit`, `get_im_cap` / `update_im_cap` /
+  `delete_im_cap`, `margin.balance`, `margin.notional_risk_limit`, and
+  `transfers.create_subaccount`. Sent as a query parameter, not in the
+  request body. Omitted when unset so existing callers are unchanged.
 - Klear **`GetSettlementEstimateByAssetClassResponse.swaps_settlement_balance_centicents`**
   (`int | None`) and **`swaps_settlement_balance_fp`** (`DollarDecimal | None`).
   Spec-required; kept optional so older payloads still parse.
@@ -70,13 +77,15 @@ Additive perps spec drift. No breaking changes. No version bump.
   lists `"lapsed"` in the spec; the SDK retains `"lapsed"` on
   `MarginCorporateActionStatusLiteral` as a legacy value so stored or
   older notices still parse.
-- Core RFQ batches: `CreateRFQBatchRequest.children`,
-  `CreateRFQBatchQuoteRequest.quotes`, and
-  `AcceptRFQBatchRequest.min_bids` allow up to 120 items (was 57);
-  `CreateRFQBatchChild.selected_markets` allows up to 7 (was 6).
-  `GET /communications/rfq_batches` returns the first batch in full even
-  if it exceeds 100 child RFQs. The SDK does not enforce these local
-  limits.
+- Core RFQ batches: OpenAPI `maxItems` was removed from
+  `CreateRFQBatchRequest.children`, `CreateRFQBatchQuoteRequest.quotes`,
+  `AcceptRFQBatchRequest.min_bids`, and
+  `CreateRFQBatchChild.selected_markets`. A batch has at least 2 child
+  RFQs, and up to 120 drawn from at most 7 distinct legs. The limits in
+  force can be lower and can change at any time; a batch above them gets
+  400 `invalid_parameters`. The SDK does not enforce these local limits
+  (including generator-only 247/8 tags). `GET /communications/rfq_batches`
+  returns the first batch in full even if it exceeds 100 child RFQs.
 
 ### Docs
 
@@ -85,12 +94,15 @@ Additive perps spec drift. No breaking changes. No version bump.
 - Perps optional `instrument_type` (`"future"` default / `"swap"` for
   margin event contracts) on orders create/cancel/decrease/amend, order
   groups create/delete/reset/trigger/update_limit, and
-  `fcm.transfer_position`.
+  `fcm.transfer_position`; query param on FCM risk_controls /
+  notional_risk_limit / im_cap, `margin.balance` /
+  `margin.notional_risk_limit`, and `transfers.create_subaccount`.
 - Klear swaps settlement-balance fields, history `instrument_type`, and `FX`.
 - Perps corporate-action halt fields, 30-day notice window, and legacy
   `"lapsed"` status; Klear settlement collateral maps.
-- RFQ batch limits (120 children / 7 legs) and list-page first-batch
-  exception for >100 child RFQs.
+- RFQ batch dynamic limits (at least 2 children, up to 120 from at most
+  7 legs; server 400 `invalid_parameters` when above the limits in
+  force) and list-page first-batch exception for >100 child RFQs.
 
 ## 22.25.0 — 2026-12-16
 

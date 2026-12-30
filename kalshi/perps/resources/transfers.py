@@ -21,6 +21,7 @@ from __future__ import annotations
 from typing import Any, overload
 from uuid import UUID
 
+from kalshi.perps.models.orders import InstrumentTypeLiteral
 from kalshi.perps.models.transfers import (
     ApplySubaccountTransferRequest,
     CreateSubaccountResponse,
@@ -32,6 +33,7 @@ from kalshi.resources._base import (
     AsyncResource,
     SyncResource,
     _check_request_exclusive,
+    _params,
 )
 
 # Shared module-level body builders (mirror the event-contract `_build_*_body`).
@@ -205,15 +207,28 @@ class TransfersResource(SyncResource):
         return IntraExchangeInstanceTransferResponse.model_validate(data)
 
     def create_subaccount(
-        self, *, extra_headers: dict[str, str] | None = None
+        self,
+        *,
+        instrument_type: InstrumentTypeLiteral | None = None,
+        extra_headers: dict[str, str] | None = None,
     ) -> CreateSubaccountResponse:
-        """Create a new margin subaccount (returns its sequential number)."""
+        """Create a new margin subaccount (returns its sequential number).
+
+        ``instrument_type`` is a query param (``future`` default / ``swap``);
+        omit so the key is not sent. POST is never retried.
+        """
         self._require_auth()
         # Spec defines no requestBody, but httpx omits Content-Type when no body
         # is passed and demo rejects the POST with `invalid_content_type`.
         # json={} forces Content-Type: application/json — same workaround as the
         # event-contract SubaccountsResource.create. Response is HTTP 201.
-        data = self._post("/portfolio/margin/subaccounts", json={}, extra_headers=extra_headers)
+        params = _params(instrument_type=instrument_type)
+        data = self._post(
+            "/portfolio/margin/subaccounts",
+            params=params,
+            json={},
+            extra_headers=extra_headers,
+        )
         return CreateSubaccountResponse.model_validate(data)
 
     @overload
@@ -334,14 +349,21 @@ class AsyncTransfersResource(AsyncResource):
         return IntraExchangeInstanceTransferResponse.model_validate(data)
 
     async def create_subaccount(
-        self, *, extra_headers: dict[str, str] | None = None
+        self,
+        *,
+        instrument_type: InstrumentTypeLiteral | None = None,
+        extra_headers: dict[str, str] | None = None,
     ) -> CreateSubaccountResponse:
         """Create a new margin subaccount (returns its sequential number)."""
         self._require_auth()
         # json={} forces Content-Type: application/json — demo rejects the
         # bodyless POST with `invalid_content_type`. Response is HTTP 201.
+        params = _params(instrument_type=instrument_type)
         data = await self._post(
-            "/portfolio/margin/subaccounts", json={}, extra_headers=extra_headers
+            "/portfolio/margin/subaccounts",
+            params=params,
+            json={},
+            extra_headers=extra_headers,
         )
         return CreateSubaccountResponse.model_validate(data)
 

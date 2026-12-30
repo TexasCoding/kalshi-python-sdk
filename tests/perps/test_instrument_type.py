@@ -3,14 +3,21 @@
 from __future__ import annotations
 
 import json
+from decimal import Decimal
 
 import httpx
 import pytest
 import respx
 from pydantic import ValidationError
 
+from kalshi.errors import KalshiValidationError
 from kalshi.perps import AsyncPerpsClient, InstrumentTypeLiteral, PerpsClient
-from kalshi.perps.models.fcm import CreateMarginFCMPositionTransferRequest
+from kalshi.perps.models.fcm import (
+    CreateMarginFCMPositionTransferRequest,
+    UpdateFCMIMCapRequest,
+    UpdateFCMNotionalRiskLimitRequest,
+    UpdateFCMSubtraderRiskControlsRequest,
+)
 from kalshi.perps.models.order_groups import CreateOrderGroupRequest, UpdateOrderGroupLimitRequest
 from kalshi.perps.models.orders import (
     AmendMarginOrderRequest,
@@ -453,4 +460,491 @@ class TestOrderGroupsQuery:
         await async_perps_client.order_groups.delete("og-a", instrument_type="swap")
         assert dict(create.calls[0].request.url.params)["instrument_type"] == "swap"
         assert dict(delete.calls[0].request.url.params)["instrument_type"] == "swap"
+        await async_perps_client.close()
+
+
+# ── margin/FCM query endpoints (MarginAccountInstrument) ──────────────────────
+
+
+_EMPTY_RISK = {"risk_controls": [], "notional_limits": []}
+_EMPTY_BALANCE = {"subaccount_balances": [], "settled_funds": "0.0000"}
+_EMPTY_NOTIONAL = {
+    "default_notional_value_risk_limit": "5000.0000",
+    "notional_value_risk_limits_by_market_ticker": {},
+    "total_current_usage": "0.0000",
+    "current_usage_by_market_ticker": {},
+}
+
+
+def _qparams(route: respx.Route) -> dict[str, str]:
+    return dict(route.calls[0].request.url.params)
+
+
+class TestFcmRiskControlsQuery:
+    @respx.mock
+    def test_get_sends_swap_and_preserves_filters(self, perps_client: PerpsClient) -> None:
+        route = respx.get(f"{BASE}/margin/fcm/subtraders/risk_controls").mock(
+            return_value=httpx.Response(200, json=_EMPTY_RISK)
+        )
+        perps_client.fcm.risk_controls(
+            subtrader_id="user_desk1",
+            market_ticker="BTC-PERP",
+            instrument_type="swap",
+        )
+        assert _qparams(route) == {
+            "subtrader_id": "user_desk1",
+            "market_ticker": "BTC-PERP",
+            "instrument_type": "swap",
+        }
+
+    @respx.mock
+    def test_get_explicit_future_sent(self, perps_client: PerpsClient) -> None:
+        route = respx.get(f"{BASE}/margin/fcm/subtraders/risk_controls").mock(
+            return_value=httpx.Response(200, json=_EMPTY_RISK)
+        )
+        perps_client.fcm.risk_controls(subtrader_id="user_desk1", instrument_type="future")
+        assert _qparams(route)["instrument_type"] == "future"
+
+    @respx.mock
+    def test_get_omitted_and_none_not_sent(self, perps_client: PerpsClient) -> None:
+        route = respx.get(f"{BASE}/margin/fcm/subtraders/risk_controls").mock(
+            return_value=httpx.Response(200, json=_EMPTY_RISK)
+        )
+        perps_client.fcm.risk_controls(subtrader_id="user_desk1")
+        assert "instrument_type" not in _qparams(route)
+        perps_client.fcm.risk_controls(subtrader_id="user_desk1", instrument_type=None)
+        assert "instrument_type" not in dict(route.calls[1].request.url.params)
+
+    @respx.mock
+    def test_put_sends_swap_as_query_not_body(self, perps_client: PerpsClient) -> None:
+        route = respx.put(f"{BASE}/margin/fcm/subtraders/risk_controls").mock(
+            return_value=httpx.Response(200, json={})
+        )
+        perps_client.fcm.update_risk_controls(
+            subtrader_id="user_desk1",
+            im_cap=Decimal("50.0000"),
+            market_ticker="BTC-PERP",
+            instrument_type="swap",
+        )
+        assert _qparams(route)["instrument_type"] == "swap"
+        body = json.loads(route.calls[0].request.content)
+        assert "instrument_type" not in body
+        assert body == {
+            "subtrader_id": "user_desk1",
+            "im_cap": "50.0000",
+            "market_ticker": "BTC-PERP",
+        }
+
+    @respx.mock
+    def test_put_request_plus_query(self, perps_client: PerpsClient) -> None:
+        route = respx.put(f"{BASE}/margin/fcm/subtraders/risk_controls").mock(
+            return_value=httpx.Response(200, json={})
+        )
+        perps_client.fcm.update_risk_controls(
+            request=UpdateFCMSubtraderRiskControlsRequest(
+                subtrader_id="user_a",
+                im_cap=Decimal("10.00"),
+            ),
+            instrument_type="future",
+        )
+        assert _qparams(route)["instrument_type"] == "future"
+        assert "instrument_type" not in json.loads(route.calls[0].request.content)
+
+    @respx.mock
+    def test_put_omitted_not_sent(self, perps_client: PerpsClient) -> None:
+        route = respx.put(f"{BASE}/margin/fcm/subtraders/risk_controls").mock(
+            return_value=httpx.Response(200, json={})
+        )
+        perps_client.fcm.update_risk_controls(
+            subtrader_id="user_desk1", im_cap=Decimal("1.00")
+        )
+        assert "instrument_type" not in _qparams(route)
+
+    @respx.mock
+    def test_delete_sends_swap(self, perps_client: PerpsClient) -> None:
+        route = respx.delete(f"{BASE}/margin/fcm/subtraders/risk_controls").mock(
+            return_value=httpx.Response(200, json={})
+        )
+        perps_client.fcm.delete_risk_controls(
+            subtrader_id="user_desk1",
+            asset_class="Crypto",
+            instrument_type="swap",
+        )
+        assert _qparams(route) == {
+            "subtrader_id": "user_desk1",
+            "asset_class": "Crypto",
+            "instrument_type": "swap",
+        }
+
+    @respx.mock
+    def test_delete_omitted_not_sent(self, perps_client: PerpsClient) -> None:
+        route = respx.delete(f"{BASE}/margin/fcm/subtraders/risk_controls").mock(
+            return_value=httpx.Response(200, json={})
+        )
+        perps_client.fcm.delete_risk_controls(subtrader_id="user_desk1")
+        assert "instrument_type" not in _qparams(route)
+
+    @respx.mock
+    def test_get_400_invalid_parameters(self, perps_client: PerpsClient) -> None:
+        respx.get(f"{BASE}/margin/fcm/subtraders/risk_controls").mock(
+            return_value=httpx.Response(
+                400, json={"error": {"code": "invalid_parameters"}}
+            )
+        )
+        with pytest.raises(KalshiValidationError):
+            perps_client.fcm.risk_controls(
+                subtrader_id="user_desk1", instrument_type="swap"
+            )
+
+    @respx.mock
+    async def test_async_get_put_delete(self, async_perps_client: AsyncPerpsClient) -> None:
+        get = respx.get(f"{BASE}/margin/fcm/subtraders/risk_controls").mock(
+            return_value=httpx.Response(200, json=_EMPTY_RISK)
+        )
+        put = respx.put(f"{BASE}/margin/fcm/subtraders/risk_controls").mock(
+            return_value=httpx.Response(200, json={})
+        )
+        delete = respx.delete(f"{BASE}/margin/fcm/subtraders/risk_controls").mock(
+            return_value=httpx.Response(200, json={})
+        )
+        await async_perps_client.fcm.risk_controls(
+            subtrader_id="user_desk1", instrument_type="swap"
+        )
+        await async_perps_client.fcm.update_risk_controls(
+            subtrader_id="user_desk1",
+            im_cap=Decimal("2.00"),
+            instrument_type="swap",
+        )
+        await async_perps_client.fcm.delete_risk_controls(
+            subtrader_id="user_desk1", instrument_type="future"
+        )
+        assert _qparams(get)["instrument_type"] == "swap"
+        assert _qparams(put)["instrument_type"] == "swap"
+        assert "instrument_type" not in json.loads(put.calls[0].request.content)
+        assert _qparams(delete)["instrument_type"] == "future"
+        await async_perps_client.close()
+
+
+class TestFcmNotionalRiskLimitQuery:
+    @respx.mock
+    def test_put_sends_swap_as_query_not_body(self, perps_client: PerpsClient) -> None:
+        route = respx.put(f"{BASE}/margin/fcm/notional_risk_limit").mock(
+            return_value=httpx.Response(200, json={})
+        )
+        perps_client.fcm.update_notional_risk_limit(
+            notional_value_risk_limit=Decimal("5000.0000"),
+            instrument_type="swap",
+        )
+        assert _qparams(route)["instrument_type"] == "swap"
+        assert json.loads(route.calls[0].request.content) == {
+            "notional_value_risk_limit": "5000.0000",
+        }
+
+    @respx.mock
+    def test_put_request_plus_query(self, perps_client: PerpsClient) -> None:
+        route = respx.put(f"{BASE}/margin/fcm/notional_risk_limit").mock(
+            return_value=httpx.Response(200, json={})
+        )
+        perps_client.fcm.update_notional_risk_limit(
+            request=UpdateFCMNotionalRiskLimitRequest(
+                notional_value_risk_limit=Decimal("10.00")
+            ),
+            instrument_type="future",
+        )
+        assert _qparams(route)["instrument_type"] == "future"
+        assert json.loads(route.calls[0].request.content) == {
+            "notional_value_risk_limit": "10.00",
+        }
+
+    @respx.mock
+    def test_put_omitted_and_none_not_sent(self, perps_client: PerpsClient) -> None:
+        route = respx.put(f"{BASE}/margin/fcm/notional_risk_limit").mock(
+            return_value=httpx.Response(200, json={})
+        )
+        perps_client.fcm.update_notional_risk_limit(
+            notional_value_risk_limit=Decimal("1.00")
+        )
+        assert "instrument_type" not in _qparams(route)
+        perps_client.fcm.update_notional_risk_limit(
+            notional_value_risk_limit=Decimal("1.00"), instrument_type=None
+        )
+        assert "instrument_type" not in dict(route.calls[1].request.url.params)
+
+    @respx.mock
+    def test_delete_sends_swap(self, perps_client: PerpsClient) -> None:
+        route = respx.delete(f"{BASE}/margin/fcm/notional_risk_limit").mock(
+            return_value=httpx.Response(200, json={})
+        )
+        perps_client.fcm.delete_notional_risk_limit(instrument_type="swap")
+        assert _qparams(route)["instrument_type"] == "swap"
+        assert route.calls[0].request.content == b""
+
+    @respx.mock
+    def test_delete_omitted_not_sent(self, perps_client: PerpsClient) -> None:
+        route = respx.delete(f"{BASE}/margin/fcm/notional_risk_limit").mock(
+            return_value=httpx.Response(200, json={})
+        )
+        perps_client.fcm.delete_notional_risk_limit()
+        assert "instrument_type" not in _qparams(route)
+
+    @respx.mock
+    def test_put_400_invalid_parameters(self, perps_client: PerpsClient) -> None:
+        respx.put(f"{BASE}/margin/fcm/notional_risk_limit").mock(
+            return_value=httpx.Response(
+                400, json={"error": {"code": "invalid_parameters"}}
+            )
+        )
+        with pytest.raises(KalshiValidationError):
+            perps_client.fcm.update_notional_risk_limit(
+                notional_value_risk_limit=Decimal("1.00"), instrument_type="swap"
+            )
+
+    @respx.mock
+    async def test_async_put_and_delete(self, async_perps_client: AsyncPerpsClient) -> None:
+        put = respx.put(f"{BASE}/margin/fcm/notional_risk_limit").mock(
+            return_value=httpx.Response(200, json={})
+        )
+        delete = respx.delete(f"{BASE}/margin/fcm/notional_risk_limit").mock(
+            return_value=httpx.Response(200, json={})
+        )
+        await async_perps_client.fcm.update_notional_risk_limit(
+            notional_value_risk_limit=Decimal("2.00"), instrument_type="swap"
+        )
+        await async_perps_client.fcm.delete_notional_risk_limit(instrument_type="swap")
+        assert _qparams(put)["instrument_type"] == "swap"
+        assert _qparams(delete)["instrument_type"] == "swap"
+        await async_perps_client.close()
+
+
+class TestFcmImCapQuery:
+    @respx.mock
+    def test_get_sends_swap(self, perps_client: PerpsClient) -> None:
+        route = respx.get(f"{BASE}/margin/fcm/im_cap").mock(
+            return_value=httpx.Response(200, json={"im_cap": "1.0000"})
+        )
+        perps_client.fcm.get_im_cap(instrument_type="swap")
+        assert _qparams(route)["instrument_type"] == "swap"
+
+    @respx.mock
+    def test_get_omitted_and_none_not_sent(self, perps_client: PerpsClient) -> None:
+        route = respx.get(f"{BASE}/margin/fcm/im_cap").mock(
+            return_value=httpx.Response(200, json={})
+        )
+        perps_client.fcm.get_im_cap()
+        assert "instrument_type" not in _qparams(route)
+        perps_client.fcm.get_im_cap(instrument_type=None)
+        assert "instrument_type" not in dict(route.calls[1].request.url.params)
+
+    @respx.mock
+    def test_put_sends_swap_as_query_not_body(self, perps_client: PerpsClient) -> None:
+        route = respx.put(f"{BASE}/margin/fcm/im_cap").mock(
+            return_value=httpx.Response(200, json={})
+        )
+        perps_client.fcm.update_im_cap(im_cap=Decimal("100.0000"), instrument_type="swap")
+        assert _qparams(route)["instrument_type"] == "swap"
+        assert json.loads(route.calls[0].request.content) == {"im_cap": "100.0000"}
+
+    @respx.mock
+    def test_put_request_plus_query(self, perps_client: PerpsClient) -> None:
+        route = respx.put(f"{BASE}/margin/fcm/im_cap").mock(
+            return_value=httpx.Response(200, json={})
+        )
+        perps_client.fcm.update_im_cap(
+            request=UpdateFCMIMCapRequest(im_cap=Decimal("10.00")),
+            instrument_type="future",
+        )
+        assert _qparams(route)["instrument_type"] == "future"
+        assert json.loads(route.calls[0].request.content) == {"im_cap": "10.00"}
+
+    @respx.mock
+    def test_delete_sends_swap(self, perps_client: PerpsClient) -> None:
+        route = respx.delete(f"{BASE}/margin/fcm/im_cap").mock(
+            return_value=httpx.Response(200, json={})
+        )
+        perps_client.fcm.delete_im_cap(instrument_type="swap")
+        assert _qparams(route)["instrument_type"] == "swap"
+
+    @respx.mock
+    def test_delete_omitted_not_sent(self, perps_client: PerpsClient) -> None:
+        route = respx.delete(f"{BASE}/margin/fcm/im_cap").mock(
+            return_value=httpx.Response(200, json={})
+        )
+        perps_client.fcm.delete_im_cap()
+        assert "instrument_type" not in _qparams(route)
+
+    @respx.mock
+    def test_get_400_invalid_parameters(self, perps_client: PerpsClient) -> None:
+        respx.get(f"{BASE}/margin/fcm/im_cap").mock(
+            return_value=httpx.Response(
+                400, json={"error": {"code": "invalid_parameters"}}
+            )
+        )
+        with pytest.raises(KalshiValidationError):
+            perps_client.fcm.get_im_cap(instrument_type="swap")
+
+    @respx.mock
+    async def test_async_get_put_delete(self, async_perps_client: AsyncPerpsClient) -> None:
+        get = respx.get(f"{BASE}/margin/fcm/im_cap").mock(
+            return_value=httpx.Response(200, json={})
+        )
+        put = respx.put(f"{BASE}/margin/fcm/im_cap").mock(
+            return_value=httpx.Response(200, json={})
+        )
+        delete = respx.delete(f"{BASE}/margin/fcm/im_cap").mock(
+            return_value=httpx.Response(200, json={})
+        )
+        await async_perps_client.fcm.get_im_cap(instrument_type="swap")
+        await async_perps_client.fcm.update_im_cap(
+            im_cap=Decimal("2.00"), instrument_type="swap"
+        )
+        await async_perps_client.fcm.delete_im_cap(instrument_type="swap")
+        assert _qparams(get)["instrument_type"] == "swap"
+        assert _qparams(put)["instrument_type"] == "swap"
+        assert _qparams(delete)["instrument_type"] == "swap"
+        await async_perps_client.close()
+
+
+class TestMarginBalanceQuery:
+    @respx.mock
+    def test_sends_swap_and_preserves_flag(self, perps_client: PerpsClient) -> None:
+        route = respx.get(f"{BASE}/margin/balance").mock(
+            return_value=httpx.Response(200, json=_EMPTY_BALANCE)
+        )
+        perps_client.margin.balance(
+            compute_available_balance=True, instrument_type="swap"
+        )
+        assert _qparams(route)["instrument_type"] == "swap"
+        assert _qparams(route)["compute_available_balance"] == "true"
+
+    @respx.mock
+    def test_explicit_future_sent(self, perps_client: PerpsClient) -> None:
+        route = respx.get(f"{BASE}/margin/balance").mock(
+            return_value=httpx.Response(200, json=_EMPTY_BALANCE)
+        )
+        perps_client.margin.balance(instrument_type="future")
+        assert _qparams(route)["instrument_type"] == "future"
+        assert "compute_available_balance" not in _qparams(route)
+
+    @respx.mock
+    def test_omitted_and_none_not_sent(self, perps_client: PerpsClient) -> None:
+        route = respx.get(f"{BASE}/margin/balance").mock(
+            return_value=httpx.Response(200, json=_EMPTY_BALANCE)
+        )
+        perps_client.margin.balance()
+        assert "instrument_type" not in _qparams(route)
+        perps_client.margin.balance(instrument_type=None)
+        assert "instrument_type" not in dict(route.calls[1].request.url.params)
+
+    @respx.mock
+    def test_400_invalid_parameters(self, perps_client: PerpsClient) -> None:
+        respx.get(f"{BASE}/margin/balance").mock(
+            return_value=httpx.Response(
+                400, json={"error": {"code": "invalid_parameters"}}
+            )
+        )
+        with pytest.raises(KalshiValidationError):
+            perps_client.margin.balance(instrument_type="swap")
+
+    @respx.mock
+    async def test_async_sends_swap(self, async_perps_client: AsyncPerpsClient) -> None:
+        route = respx.get(f"{BASE}/margin/balance").mock(
+            return_value=httpx.Response(200, json=_EMPTY_BALANCE)
+        )
+        await async_perps_client.margin.balance(instrument_type="swap")
+        assert _qparams(route)["instrument_type"] == "swap"
+        await async_perps_client.close()
+
+
+class TestMarginNotionalRiskLimitQuery:
+    @respx.mock
+    def test_sends_swap(self, perps_client: PerpsClient) -> None:
+        route = respx.get(f"{BASE}/margin/notional_risk_limit").mock(
+            return_value=httpx.Response(200, json=_EMPTY_NOTIONAL)
+        )
+        perps_client.margin.notional_risk_limit(instrument_type="swap")
+        assert _qparams(route)["instrument_type"] == "swap"
+
+    @respx.mock
+    def test_explicit_future_sent(self, perps_client: PerpsClient) -> None:
+        route = respx.get(f"{BASE}/margin/notional_risk_limit").mock(
+            return_value=httpx.Response(200, json=_EMPTY_NOTIONAL)
+        )
+        perps_client.margin.notional_risk_limit(instrument_type="future")
+        assert _qparams(route)["instrument_type"] == "future"
+
+    @respx.mock
+    def test_omitted_and_none_not_sent(self, perps_client: PerpsClient) -> None:
+        route = respx.get(f"{BASE}/margin/notional_risk_limit").mock(
+            return_value=httpx.Response(200, json=_EMPTY_NOTIONAL)
+        )
+        perps_client.margin.notional_risk_limit()
+        assert "instrument_type" not in _qparams(route)
+        perps_client.margin.notional_risk_limit(instrument_type=None)
+        assert "instrument_type" not in dict(route.calls[1].request.url.params)
+
+    @respx.mock
+    def test_400_invalid_parameters(self, perps_client: PerpsClient) -> None:
+        respx.get(f"{BASE}/margin/notional_risk_limit").mock(
+            return_value=httpx.Response(
+                400, json={"error": {"code": "invalid_parameters"}}
+            )
+        )
+        with pytest.raises(KalshiValidationError):
+            perps_client.margin.notional_risk_limit(instrument_type="swap")
+
+    @respx.mock
+    async def test_async_sends_swap(self, async_perps_client: AsyncPerpsClient) -> None:
+        route = respx.get(f"{BASE}/margin/notional_risk_limit").mock(
+            return_value=httpx.Response(200, json=_EMPTY_NOTIONAL)
+        )
+        await async_perps_client.margin.notional_risk_limit(instrument_type="swap")
+        assert _qparams(route)["instrument_type"] == "swap"
+        await async_perps_client.close()
+
+
+class TestCreateSubaccountQuery:
+    @respx.mock
+    def test_sends_swap_as_query_not_body(self, perps_client: PerpsClient) -> None:
+        route = respx.post(f"{BASE}/portfolio/margin/subaccounts").mock(
+            return_value=httpx.Response(201, json={"subaccount_number": 5})
+        )
+        perps_client.transfers.create_subaccount(instrument_type="swap")
+        assert _qparams(route)["instrument_type"] == "swap"
+        assert route.calls[0].request.content == b"{}"
+
+    @respx.mock
+    def test_explicit_future_sent(self, perps_client: PerpsClient) -> None:
+        route = respx.post(f"{BASE}/portfolio/margin/subaccounts").mock(
+            return_value=httpx.Response(201, json={"subaccount_number": 5})
+        )
+        perps_client.transfers.create_subaccount(instrument_type="future")
+        assert _qparams(route)["instrument_type"] == "future"
+
+    @respx.mock
+    def test_omitted_and_none_not_sent(self, perps_client: PerpsClient) -> None:
+        route = respx.post(f"{BASE}/portfolio/margin/subaccounts").mock(
+            return_value=httpx.Response(201, json={"subaccount_number": 5})
+        )
+        perps_client.transfers.create_subaccount()
+        assert "instrument_type" not in _qparams(route)
+        perps_client.transfers.create_subaccount(instrument_type=None)
+        assert "instrument_type" not in dict(route.calls[1].request.url.params)
+
+    @respx.mock
+    def test_400_invalid_parameters(self, perps_client: PerpsClient) -> None:
+        respx.post(f"{BASE}/portfolio/margin/subaccounts").mock(
+            return_value=httpx.Response(
+                400, json={"error": {"code": "invalid_parameters"}}
+            )
+        )
+        with pytest.raises(KalshiValidationError):
+            perps_client.transfers.create_subaccount(instrument_type="swap")
+
+    @respx.mock
+    async def test_async_sends_swap(self, async_perps_client: AsyncPerpsClient) -> None:
+        route = respx.post(f"{BASE}/portfolio/margin/subaccounts").mock(
+            return_value=httpx.Response(201, json={"subaccount_number": 7})
+        )
+        await async_perps_client.transfers.create_subaccount(instrument_type="swap")
+        assert _qparams(route)["instrument_type"] == "swap"
         await async_perps_client.close()

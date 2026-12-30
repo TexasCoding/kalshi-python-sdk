@@ -28,6 +28,7 @@ from kalshi.perps.models.margin_account import (
     GetMarginRiskResponse,
     NotionalRiskLimitResponse,
 )
+from kalshi.perps.models.orders import InstrumentTypeLiteral
 from kalshi.resources._base import AsyncResource, SyncResource, _params
 
 
@@ -52,10 +53,14 @@ class MarginAccountResource(SyncResource):
         self,
         *,
         compute_available_balance: bool | None = None,
+        instrument_type: InstrumentTypeLiteral | None = None,
         extra_headers: dict[str, str] | None = None,
     ) -> GetMarginBalanceResponse:
         self._require_auth()
-        params = _params(compute_available_balance=compute_available_balance)
+        params = _params(
+            compute_available_balance=compute_available_balance,
+            instrument_type=instrument_type,
+        )
         data = self._get("/margin/balance", params=params, extra_headers=extra_headers)
         return GetMarginBalanceResponse.model_validate(data)
 
@@ -65,10 +70,16 @@ class MarginAccountResource(SyncResource):
         return GetMarginRiskResponse.model_validate(data)
 
     def notional_risk_limit(
-        self, *, extra_headers: dict[str, str] | None = None
+        self,
+        *,
+        instrument_type: InstrumentTypeLiteral | None = None,
+        extra_headers: dict[str, str] | None = None,
     ) -> NotionalRiskLimitResponse:
         self._require_auth()
-        data = self._get("/margin/notional_risk_limit", extra_headers=extra_headers)
+        params = _params(instrument_type=instrument_type)
+        data = self._get(
+            "/margin/notional_risk_limit", params=params, extra_headers=extra_headers
+        )
         return NotionalRiskLimitResponse.model_validate(data)
 
     def fee_tiers(
@@ -155,10 +166,14 @@ class AsyncMarginAccountResource(AsyncResource):
         self,
         *,
         compute_available_balance: bool | None = None,
+        instrument_type: InstrumentTypeLiteral | None = None,
         extra_headers: dict[str, str] | None = None,
     ) -> GetMarginBalanceResponse:
         self._require_auth()
-        params = _params(compute_available_balance=compute_available_balance)
+        params = _params(
+            compute_available_balance=compute_available_balance,
+            instrument_type=instrument_type,
+        )
         data = await self._get("/margin/balance", params=params, extra_headers=extra_headers)
         return GetMarginBalanceResponse.model_validate(data)
 
@@ -168,10 +183,16 @@ class AsyncMarginAccountResource(AsyncResource):
         return GetMarginRiskResponse.model_validate(data)
 
     async def notional_risk_limit(
-        self, *, extra_headers: dict[str, str] | None = None
+        self,
+        *,
+        instrument_type: InstrumentTypeLiteral | None = None,
+        extra_headers: dict[str, str] | None = None,
     ) -> NotionalRiskLimitResponse:
         self._require_auth()
-        data = await self._get("/margin/notional_risk_limit", extra_headers=extra_headers)
+        params = _params(instrument_type=instrument_type)
+        data = await self._get(
+            "/margin/notional_risk_limit", params=params, extra_headers=extra_headers
+        )
         return NotionalRiskLimitResponse.model_validate(data)
 
     async def fee_tiers(

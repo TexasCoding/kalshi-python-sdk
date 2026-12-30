@@ -252,15 +252,17 @@ client.communications.block_trade_proposals.reject(proposal_id)
 ## RFQ batches (v22.3.0)
 
 `client.communications.rfq_batches` backs `/communications/rfq_batches` —
-request quotes on several combo markets at once. A batch has 2 to 120
-child RFQs drawn from at most 7 distinct legs. All combos must be on one
-exchange index. You can have at most 2 open RFQ batches (a batch being
-confirmed or executed no longer counts); with `replace_existing`, creating
-a batch closes your oldest open batch instead of failing. RFQ batches and
+request quotes on several combo markets at once. A batch has at least 2
+child RFQs, and up to 120 drawn from at most 7 distinct legs. The limits
+in force can be lower and can change at any time; a batch above them
+gets 400 `invalid_parameters`. All combos must be on one exchange index.
+You can have at most 2 open RFQ batches (a batch being confirmed or
+executed no longer counts); with `replace_existing`, creating a batch
+closes your oldest open batch instead of failing. RFQ batches and
 single RFQs do not count against each other's limits. Makers quote the
 whole batch; each child is accepted from whichever maker quotes it best
 on your side. Accepting fills every child or none. The SDK does not
-enforce the 120 / 7 local limits.
+enforce these local limits.
 
 ```python
 # Create a batch of two combos. Size the batch, or set contracts /

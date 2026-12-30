@@ -2440,6 +2440,12 @@ class TestRFQBatchModels:
         assert body["children"][0] == {"market_ticker": "MKT-0"}
         assert body["children"][119] == {"market_ticker": "MKT-119"}
 
+    def test_create_rfq_batch_request_has_no_sdk_maximum(self) -> None:
+        children = [CreateRFQBatchChild(market_ticker=f"MKT-{i}") for i in range(121)]
+        req = CreateRFQBatchRequest(children=children)
+        body = req.model_dump(exclude_none=True, by_alias=True, mode="json")
+        assert len(body["children"]) == 121
+
     def test_create_rfq_batch_child_accepts_7_selected_markets(self) -> None:
         legs = [
             TickerPair(event_ticker=f"E{i}", market_ticker=f"M{i}", side="yes")
@@ -2455,6 +2461,15 @@ class TestRFQBatchModels:
         }
         assert body["selected_markets"][6]["market_ticker"] == "M6"
 
+    def test_create_rfq_batch_child_has_no_sdk_maximum_on_selected_markets(self) -> None:
+        legs = [
+            TickerPair(event_ticker=f"E{i}", market_ticker=f"M{i}", side="yes")
+            for i in range(8)
+        ]
+        child = CreateRFQBatchChild(selected_markets=legs)
+        body = child.model_dump(exclude_none=True, by_alias=True, mode="json")
+        assert len(body["selected_markets"]) == 8
+
     def test_create_rfq_batch_quote_request_accepts_120_quotes(self) -> None:
         quotes = [
             RFQBatchQuoteEntry(
@@ -2467,6 +2482,17 @@ class TestRFQBatchModels:
         assert len(body["quotes"]) == 120
         assert body["quotes"][119]["rfq_id"] == "rfq-119"
 
+    def test_create_rfq_batch_quote_request_has_no_sdk_maximum(self) -> None:
+        quotes = [
+            RFQBatchQuoteEntry(
+                rfq_id=f"rfq-{i}", yes_bid=Decimal("0.50"), no_bid=Decimal("0.50")
+            )
+            for i in range(121)
+        ]
+        req = CreateRFQBatchQuoteRequest(quotes=quotes, rest_remainder=True)
+        body = req.model_dump(exclude_none=True, by_alias=True, mode="json")
+        assert len(body["quotes"]) == 121
+
     def test_accept_rfq_batch_request_accepts_120_min_bids(self) -> None:
         req = AcceptRFQBatchRequest(
             accepted_side="yes",
@@ -2478,6 +2504,17 @@ class TestRFQBatchModels:
         body = req.model_dump(exclude_none=True, by_alias=True, mode="json")
         assert len(body["min_bids"]) == 120
         assert body["min_bids"][119] == {"rfq_id": "rfq-119", "bid_dollars": "0.50"}
+
+    def test_accept_rfq_batch_request_has_no_sdk_maximum(self) -> None:
+        req = AcceptRFQBatchRequest(
+            accepted_side="yes",
+            min_bids=[
+                RFQBatchAcceptLimit(rfq_id=f"rfq-{i}", bid=Decimal("0.50"))
+                for i in range(121)
+            ],
+        )
+        body = req.model_dump(exclude_none=True, by_alias=True, mode="json")
+        assert len(body["min_bids"]) == 121
 
     def test_rfq_batch_parses_120_child_rfqs(self) -> None:
         rfqs = [
@@ -2659,6 +2696,41 @@ class TestCreateRFQBatch:
         assert len(body["children"]) == 120
         assert body["children"][0] == {"market_ticker": "MKT-0"}
         assert body["children"][119] == {"market_ticker": "MKT-119"}
+
+    @respx.mock
+    def test_sends_batch_without_sdk_maximum(self, comms: CommunicationsResource) -> None:
+        children = [CreateRFQBatchChild(market_ticker=f"MKT-{i}") for i in range(121)]
+        route = respx.post(_BATCH_URL).mock(
+            return_value=httpx.Response(201, json={"rfq_batch": _MINIMAL_RFQ_BATCH})
+        )
+        comms.rfq_batches.create(children=children)
+        body = json.loads(route.calls[0].request.content)
+        assert len(body["children"]) == 121
+
+    @respx.mock
+    def test_minimum_size_two_children(self, comms: CommunicationsResource) -> None:
+        route = respx.post(_BATCH_URL).mock(
+            return_value=httpx.Response(201, json={"rfq_batch": _MINIMAL_RFQ_BATCH})
+        )
+        comms.rfq_batches.create(children=_CHILDREN)
+        body = json.loads(route.calls[0].request.content)
+        assert len(body["children"]) == 2
+        assert body["children"] == [
+            {"market_ticker": "MKT-1"},
+            {"market_ticker": "MKT-2"},
+        ]
+
+    @respx.mock
+    def test_400_invalid_parameters_raises_validation_error(
+        self, comms: CommunicationsResource
+    ) -> None:
+        respx.post(_BATCH_URL).mock(
+            return_value=httpx.Response(
+                400, json={"error": {"code": "invalid_parameters"}}
+            )
+        )
+        with pytest.raises(KalshiValidationError):
+            comms.rfq_batches.create(children=_CHILDREN)
 
     @respx.mock
     def test_sends_7_selected_markets(self, comms: CommunicationsResource) -> None:
@@ -2953,6 +3025,32 @@ class TestAsyncRFQBatches:
         resp = await async_comms.rfq_batches.create(children=_CHILDREN)
         assert resp.rfq_batch.id == "batch-1"
         assert route.called
+
+    async def test_create_without_sdk_maximum(
+        self,
+        async_comms: AsyncCommunicationsResource,
+        respx_mock: respx.MockRouter,
+    ) -> None:
+        children = [CreateRFQBatchChild(market_ticker=f"MKT-{i}") for i in range(121)]
+        route = respx_mock.post(_BATCH_URL).mock(
+            return_value=httpx.Response(201, json={"rfq_batch": _MINIMAL_RFQ_BATCH})
+        )
+        await async_comms.rfq_batches.create(children=children)
+        body = json.loads(route.calls[0].request.content)
+        assert len(body["children"]) == 121
+
+    async def test_create_400_invalid_parameters(
+        self,
+        async_comms: AsyncCommunicationsResource,
+        respx_mock: respx.MockRouter,
+    ) -> None:
+        respx_mock.post(_BATCH_URL).mock(
+            return_value=httpx.Response(
+                400, json={"error": {"code": "invalid_parameters"}}
+            )
+        )
+        with pytest.raises(KalshiValidationError):
+            await async_comms.rfq_batches.create(children=_CHILDREN)
 
     async def test_delete(
         self,
