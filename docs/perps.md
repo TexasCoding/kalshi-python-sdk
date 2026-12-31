@@ -65,7 +65,7 @@ async with AsyncPerpsClient.from_env(demo=True) as perps:
 | `portfolio` | `positions()`, `fills()` / `fills_all()`, `trades()` / `trades_all()`, cross/isolated exit triggers |
 | `margin` | `balance()`, `risk()`, `notional_risk_limit()`, `fee_tiers()`, `fee_tier_rates()`, `api_limits()`, `corporate_actions()`, `corporate_action_payment_history()` |
 | `funding` | `rate_estimate()`, `historical_rates()`, `premium_index()`, `history()` |
-| `transfers` | `transfer_instance()` (Predictions ↔ Perps; not available to FCM members or self-clearing members), `create_subaccount()`, `transfer_subaccount()` |
+| `transfers` | `transfer_instance()` (Predictions ↔ Perps. Eligible self-clearing members can transfer whole cents between Predictions shard 0 and their USD futures settlement balance. Use the primary account on both sides and specify the amount in centicents, in multiples of 100.), `create_subaccount()`, `transfer_subaccount()` |
 | `fcm` | `create_subtrader(subtrader_suffix=..., require_category_cap=...)`; `risk_controls` / `update_risk_controls` / `delete_risk_controls`; `update_notional_risk_limit` / `delete_notional_risk_limit`; `get_im_cap` / `update_im_cap` / `delete_im_cap`; `transfer_position(...)` |
 
 `markets.list(*, status=, tickers=)` is non-paginated (`GET /margin/markets`).
@@ -455,10 +455,14 @@ applies; `pre_open` (`MarginMarketLifecyclePreOpen | None`) carries
 `start_ts_ms` / `end_ts_ms` (epoch milliseconds) while `is_pre_open` is true
 and is omitted otherwise. Ticker filters are not supported on that channel.
 `subscribe_exchange_status()` yields `MarginExchangeStatusMessage` when
-trading is paused or resumed exchange-wide, or when the exchange status
-changes. Trading messages carry `trading_active`; exchange status messages
-carry `exchange_active`. Trading is open exchange-wide only while both are
-true. Per-market halts ride `market_lifecycle_v2`.
+trading is paused or resumed, or when the exchange status changes.
+Trading messages carry `trading_active`; exchange status messages carry
+`exchange_active`. `msg.instrument_type` is `"future"` or `"swap"`; track
+both flags separately for each instrument type, including swaps. Trading is
+open for an instrument type only while both are true for that type.
+The spec marks `instrument_type` required; the SDK keeps it optional
+(`None` when absent) so older messages still parse. Per-market halts and
+trading hours ride `market_lifecycle_v2`.
 
 ## FCM position transfer
 
@@ -534,7 +538,19 @@ still parse. Both the estimate and the balance responses may include
 or haircuts, including USD). The USD entry includes the futures cash shown
 in the top-level fields; count it only once. Spec marks the map required;
 the SDK keeps it optional so older payloads still parse. An empty map is
-preserved as `{}`, distinct from `None`. (The singular `active_obligation()`
+preserved as `{}`, distinct from `None`. Both responses may also include
+`swaps_collateral_balances`, a separate map of swaps collateral keyed by
+instrument ID (including USD), using the same `SettlementCollateralBalance`
+values in native units with 6 decimal places. The swaps USD entry includes
+the swaps cash shown in the top-level fields; count it only once. Instruments
+with zero available and locked balances are omitted. Each history entry may
+include `swaps_collateral_balance_deltas` (`SettlementCollateralBalanceDelta`
+values). Swaps USD deltas match the top-level cash deltas and must be
+counted only once; non-USD entries have zero top-level cash deltas. Futures
+history entries return an empty swaps map. The spec marks both swaps
+collateral fields required; the SDK keeps them optional (`None` when absent)
+so older payloads still parse, and preserves empty maps as `{}`.
+(The singular `active_obligation()`
 / `settlement_estimate()` endpoints were removed upstream in the v11.0.0
 reconcile.)
 

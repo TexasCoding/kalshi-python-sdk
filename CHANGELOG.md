@@ -70,6 +70,15 @@ Additive perps spec drift. No breaking changes. No version bump.
   an empty map. The USD entry includes the futures cash shown in the
   top-level fields; count it only once.
 
+- Perps WS `MarginExchangeStatusPayload.instrument_type`
+  (`"future"` / `"swap"`). Track trading and exchange status separately
+  per instrument type for futures and swaps. Spec-required; kept optional
+  so older messages still parse.
+- Klear `swaps_collateral_balances` on `GetSettlementBalanceResponse`
+  and `GetSettlementEstimateByAssetClassResponse`, and
+  `swaps_collateral_balance_deltas` on `SettlementBalanceHistoryEntry`.
+  Spec-required; kept optional so older payloads still parse.
+
 ### Changed
 
 - Perps `GET /margin/corporate_actions` returns scheduled notices and
@@ -103,6 +112,10 @@ Additive perps spec drift. No breaking changes. No version bump.
 - RFQ batch dynamic limits (at least 2 children, up to 120 from at most
   7 legs; server 400 `invalid_parameters` when above the limits in
   force) and list-page first-batch exception for >100 child RFQs.
+
+- Eligible self-clearing member transfers between Predictions and Perps;
+  liquidity incentive daily reward pools from January 1, 2027, and the
+  meaning of `paid_out`.
 
 ## 22.25.0 — 2026-12-16
 

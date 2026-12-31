@@ -3,8 +3,10 @@
 Three authenticated POST endpoints on the perps ``/portfolio/*`` host:
 
 - ``transfer_instance`` — ``POST /portfolio/intra_exchange_instance_transfer``
-  (move funds between your Predictions and Perps accounts; not available to
-  FCM members or self-clearing members).
+  (move funds between your Predictions and Perps accounts). Eligible
+  self-clearing members can transfer whole cents between Predictions shard 0
+  and their USD futures settlement balance, using the primary account on both
+  sides and an amount in centicents that is a multiple of 100.
 - ``create_subaccount`` — ``POST /portfolio/margin/subaccounts`` (no request
   body; returns the new subaccount number, HTTP 201). Max 63 subaccounts/user,
   numbered sequentially from 1.
@@ -179,7 +181,10 @@ class TransfersResource(SyncResource):
     ) -> IntraExchangeInstanceTransferResponse:
         """Move funds between your Predictions and Perps accounts.
 
-        Not available to FCM members or self-clearing members.
+        Eligible self-clearing members can transfer whole cents between
+        Predictions shard 0 and their USD futures settlement balance.
+        Use the primary account on both sides and specify the amount in
+        centicents, in multiples of 100.
         ``source_subaccount`` / ``destination_subaccount`` are optional; only
         supported for event contract to event contract transfers. Omit so the
         keys are not sent; an explicit ``0`` is emitted.
@@ -321,7 +326,10 @@ class AsyncTransfersResource(AsyncResource):
     ) -> IntraExchangeInstanceTransferResponse:
         """Move funds between your Predictions and Perps accounts.
 
-        Not available to FCM members or self-clearing members.
+        Eligible self-clearing members can transfer whole cents between
+        Predictions shard 0 and their USD futures settlement balance.
+        Use the primary account on both sides and specify the amount in
+        centicents, in multiples of 100.
         ``source_subaccount`` / ``destination_subaccount`` are optional; only
         supported for event contract to event contract transfers. Omit so the
         keys are not sent; an explicit ``0`` is emitted.

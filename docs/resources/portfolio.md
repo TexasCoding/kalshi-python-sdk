@@ -296,8 +296,8 @@ print(t.status, t.created_ts)
 `status` is `"pending"`, `"complete"`, or `"failed"`.
 
 `PerpsClient.transfers.transfer_instance()` moves funds between your
-Predictions and Perps accounts; it is not available to FCM members or
-self-clearing members.
+Predictions and Perps accounts. Eligible self-clearing members can transfer whole cents between Predictions shard 0 and their USD futures settlement balance.
+Use the primary account on both sides and specify the amount in centicents, in multiples of 100.
 
 ## Target balance allocation
 

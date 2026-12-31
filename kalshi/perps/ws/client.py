@@ -605,8 +605,8 @@ class PerpsWebSocket:
     # ``corporate_actions`` is on :class:`PerpsChannel` and is subscribed
     # via the generic :meth:`subscribe`. ``market_lifecycle_v2`` is a perps
     # channel (activation / deactivation of every margin market; ticker
-    # filters are not supported). ``exchange_status`` is exchange-wide
-    # pause/resume (no ticker filters).
+    # filters are not supported). ``exchange_status`` is pause/resume
+    # per instrument type (no ticker filters).
     #
     # ``builtins.list[str]`` is used for ``tickers`` params: the surrounding
     # API has a ``list_subscriptions`` method, so the ``list`` builtin is
@@ -770,11 +770,14 @@ class PerpsWebSocket:
         *,
         maxsize: int = 1000,
     ) -> AsyncIterator[MarginExchangeStatusMessage]:
-        """Subscribe to ``exchange_status`` (exchange-wide pause/resume).
+        """Subscribe to ``exchange_status`` (pause/resume per instrument type).
 
         Trading messages carry ``trading_active``. Exchange status messages
-        carry ``exchange_active``. Trading is open exchange-wide only while
-        both are true. Per-market halts ride ``market_lifecycle_v2``. Ticker
+        carry ``exchange_active``. Track both separately by
+        ``msg.instrument_type`` (``"future"`` or ``"swap"``). Trading is open
+        for an instrument type only while both are true for that type.
+        Older messages without ``instrument_type`` parse with ``None``.
+        Per-market halts ride ``market_lifecycle_v2``. Ticker
         filters are not supported. Not sequence-gap tracked, so overflow is
         ``DROP_OLDEST``.
         """

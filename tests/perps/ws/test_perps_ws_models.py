@@ -983,6 +983,47 @@ class TestExchangeStatus:
         assert msg.msg.trading_active is None
         assert msg.sending_ts_ms is None
 
+    def test_parses_status_per_instrument_type(self) -> None:
+        spec = _load_spec()
+        example = spec["components"]["messages"]["exchangeStatus"]["examples"][0][
+            "payload"
+        ]
+        future = MarginExchangeStatusMessage.model_validate(example)
+        swap = MarginExchangeStatusMessage.model_validate(
+            {
+                "type": "exchange_status",
+                "sid": 3,
+                "seq": 2,
+                "msg": {
+                    "instrument_type": "swap",
+                    "exchange_active": True,
+                    "ts_ms": 1733047200001,
+                },
+            }
+        )
+        assert future.msg.instrument_type == "future"
+        assert future.msg.trading_active is False
+        assert swap.msg.instrument_type == "swap"
+        assert swap.msg.exchange_active is True
+        assert swap.msg.trading_active is None
+        assert swap.model_dump()["msg"]["instrument_type"] == "swap"
+
+    @pytest.mark.parametrize("invalid", ["perpetual", "", 1, ["swap"]])
+    def test_invalid_instrument_type_raises(self, invalid: Any) -> None:
+        with pytest.raises(ValidationError):
+            MarginExchangeStatusPayload.model_validate(
+                {"instrument_type": invalid, "trading_active": True, "ts_ms": 1}
+            )
+
+    @pytest.mark.parametrize("extra", [{}, {"instrument_type": None}])
+    def test_legacy_status_without_instrument_type(self, extra: dict[str, Any]) -> None:
+        payload = MarginExchangeStatusPayload.model_validate(
+            {"trading_active": False, "ts_ms": 1733047200000} | extra
+        )
+        assert payload.instrument_type is None
+        assert payload.trading_active is False
+        assert not payload.model_extra
+
     def test_missing_ts_ms_raises(self) -> None:
         with pytest.raises(ValidationError):
             MarginExchangeStatusMessage.model_validate(

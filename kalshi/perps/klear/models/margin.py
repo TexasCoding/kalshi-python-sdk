@@ -453,13 +453,14 @@ class AssetClassSettlementEstimate(BaseModel):
 
 
 class SettlementCollateralBalance(BaseModel):
-    """One instrument's futures collateral in native units.
+    """One instrument's collateral in native units.
 
     Value type of spec ``SettlementCollateralBalances`` (map keyed by
     instrument ID). Quantities are native units with 6 decimal places,
     before valuation or haircuts, including USD. The USD entry includes
-    the futures cash shown in the parent top-level fields; count it only
-    once. Instruments with zero available and locked balances are omitted.
+    the cash of its own pool (futures or swaps) shown in the parent
+    top-level fields; count it only once.
+    Instruments with zero available and locked balances are omitted.
     """
 
     balance_available_fp: FixedPointCount
@@ -469,11 +470,11 @@ class SettlementCollateralBalance(BaseModel):
 
 
 class SettlementCollateralBalanceDelta(BaseModel):
-    """One instrument's futures collateral change in native units.
+    """One instrument's collateral change in native units.
 
     Value type of spec ``collateral_balance_deltas`` (map keyed by
     instrument ID). Quantities are native units with 6 decimal places.
-    For futures USD entries the USD deltas match the parent top-level
+    For USD entries the USD deltas match the parent top-level
     cash deltas; count them only once. Non-USD entries have zero
     top-level cash deltas.
     """
@@ -509,6 +510,10 @@ class GetSettlementEstimateByAssetClassResponse(BaseModel):
     # Spec marks collateral_balances required. Kept optional so older
     # payloads still validate. Empty maps are preserved as empty maps.
     collateral_balances: dict[str, SettlementCollateralBalance] | None = None
+    # Spec marks swaps_collateral_balances required. Kept optional so older
+    # payloads still validate. Empty maps are preserved as empty maps.
+    # See PERPS_EXCLUSIONS.
+    swaps_collateral_balances: dict[str, SettlementCollateralBalance] | None = None
 
     model_config = {"extra": "allow", "populate_by_name": True}
 
@@ -540,6 +545,10 @@ class GetSettlementBalanceResponse(BaseModel):
     # Spec marks collateral_balances required. Kept optional so older
     # payloads still validate. Empty maps are preserved as empty maps.
     collateral_balances: dict[str, SettlementCollateralBalance] | None = None
+    # Spec marks swaps_collateral_balances required. Kept optional so older
+    # payloads still validate. Empty maps are preserved as empty maps.
+    # See PERPS_EXCLUSIONS.
+    swaps_collateral_balances: dict[str, SettlementCollateralBalance] | None = None
 
     model_config = {"extra": "allow", "populate_by_name": True}
 
@@ -645,6 +654,10 @@ class SettlementBalanceHistoryEntry(BaseModel):
     # Spec marks collateral_balance_deltas required. Kept optional so
     # older payloads still validate. Empty maps (swaps) are preserved.
     collateral_balance_deltas: dict[str, SettlementCollateralBalanceDelta] | None = None
+    # Spec marks swaps_collateral_balance_deltas required. Kept optional so
+    # older payloads still validate. Futures return an empty map, preserved
+    # as {} distinct from None. See PERPS_EXCLUSIONS.
+    swaps_collateral_balance_deltas: dict[str, SettlementCollateralBalanceDelta] | None = None
 
     model_config = {"extra": "allow", "populate_by_name": True}
 

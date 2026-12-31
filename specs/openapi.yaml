@@ -1883,7 +1883,7 @@ paths:
       operationId: IntraExchangeInstanceTransfer
       summary: Intra Account Transfer
       description: |
-        Transfers your funds between exchange shards, or between your Predictions and Perps accounts. Transfers between the Predictions and Perps accounts are not available to FCM members or self-clearing members.
+        Transfers your funds between exchange shards, or between your Predictions and Perps accounts. Eligible self-clearing members can transfer whole cents between Predictions shard 0 and their USD futures settlement balance. Use the primary account on both sides and specify the amount in centicents, in multiples of 100.
 
         Subaccount-restricted API keys can only transfer between `event_contract` exchange indices, with `source_subaccount` and `destination_subaccount` both set to the key's subaccount.
 
@@ -9145,10 +9145,10 @@ components:
         period_reward:
           type: integer
           format: int64
-          description: Total reward for the period in centi-cents
+          description: Total reward pool for the whole period in centi-cents. A liquidity program that starts at or after January 1, 2027, 12:00 AM ET splits it into equal daily pools, one for each 24 hours from `start_date`. What a day pays out depends on scores and on excluded snapshots
         paid_out:
           type: boolean
-          description: Whether the incentive has been paid out
+          description: Whether all payments for the incentive have been submitted
         discount_factor_bps:
           type: integer
           format: int32

@@ -21,12 +21,12 @@ from __future__ import annotations
 import json
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import get_args
+from typing import Any, get_args
 
 import httpx
 import pytest
 import respx
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from kalshi.errors import (
     KalshiAuthError,
@@ -2839,3 +2839,60 @@ class TestSettlementCollateralBalances:
                 _balance_history_entry()
                 | {"collateral_balance_deltas": {"USD": "not-an-object"}}
             )
+
+
+def _swaps_collateral_cases() -> list[tuple[type[BaseModel], dict[str, Any], str, dict[str, str]]]:
+    return [
+        (
+            GetSettlementBalanceResponse,
+            {"user_id": "u1", "balance_available_centicents": 100},
+            "swaps_collateral_balances",
+            _collateral_entry(),
+        ),
+        (
+            GetSettlementEstimateByAssetClassResponse,
+            {"estimates": {}, "settlement_balance_centicents": 50},
+            "swaps_collateral_balances",
+            _collateral_entry(),
+        ),
+        (
+            SettlementBalanceHistoryEntry,
+            _balance_history_entry(),
+            "swaps_collateral_balance_deltas",
+            _collateral_delta_entry(),
+        ),
+    ]
+
+
+class TestSwapsSettlementCollateral:
+    @pytest.mark.parametrize("case", range(3))
+    def test_parses_swaps_collateral(self, case: int) -> None:
+        model, base, field, entry = _swaps_collateral_cases()[case]
+        other = (
+            "collateral_balance_deltas"
+            if field == "swaps_collateral_balance_deltas"
+            else "collateral_balances"
+        )
+        parsed = model.model_validate(base | {field: {"USD": entry}, other: {}})
+        values = getattr(parsed, field)
+        assert set(values) == {"USD"}
+        for key, value in entry.items():
+            assert getattr(values["USD"], key) == Decimal(value)
+            assert isinstance(getattr(values["USD"], key), Decimal)
+        assert getattr(parsed, other) == {}
+
+    @pytest.mark.parametrize("case", range(3))
+    @pytest.mark.parametrize(
+        "invalid",
+        ["not-a-map", {"USD": "not-an-object"}, {"USD": {}}],
+    )
+    def test_invalid_swaps_collateral_raises(self, case: int, invalid: Any) -> None:
+        model, base, field, _ = _swaps_collateral_cases()[case]
+        with pytest.raises(ValidationError):
+            model.model_validate(base | {field: invalid})
+
+    @pytest.mark.parametrize("case", range(3))
+    def test_legacy_and_empty_swaps_collateral(self, case: int) -> None:
+        model, base, field, _ = _swaps_collateral_cases()[case]
+        assert getattr(model.model_validate(base), field) is None
+        assert getattr(model.model_validate(base | {field: {}}), field) == {}

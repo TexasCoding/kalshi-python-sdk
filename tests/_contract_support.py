@@ -2826,6 +2826,49 @@ PERPS_EXCLUSIONS: dict[tuple[str, str], Exclusion] = {
         ),
         kind="server_omits_despite_required",
     ),
+    (
+        "kalshi.perps.ws.models.exchange_status.MarginExchangeStatusPayload",
+        "instrument_type",
+    ): Exclusion(
+        reason=(
+            "spec marks instrument_type required; the SDK keeps it optional (None when "
+            "absent) so payloads and fixtures predating the field still validate."
+        ),
+        kind="server_omits_despite_required",
+    ),
+    (
+        "kalshi.perps.klear.models.margin.GetSettlementBalanceResponse",
+        "swaps_collateral_balances",
+    ): Exclusion(
+        reason=(
+            "spec marks swaps_collateral_balances required; the SDK keeps it optional "
+            "(None when absent) so payloads and fixtures predating the field still "
+            "validate. Empty maps are preserved as empty maps, distinct from None."
+        ),
+        kind="server_omits_despite_required",
+    ),
+    (
+        "kalshi.perps.klear.models.margin.GetSettlementEstimateByAssetClassResponse",
+        "swaps_collateral_balances",
+    ): Exclusion(
+        reason=(
+            "spec marks swaps_collateral_balances required; the SDK keeps it optional "
+            "(None when absent) so payloads and fixtures predating the field still "
+            "validate. Empty maps are preserved as empty maps, distinct from None."
+        ),
+        kind="server_omits_despite_required",
+    ),
+    (
+        "kalshi.perps.klear.models.margin.SettlementBalanceHistoryEntry",
+        "swaps_collateral_balance_deltas",
+    ): Exclusion(
+        reason=(
+            "spec marks swaps_collateral_balance_deltas required; the SDK keeps it "
+            "optional (None when absent) so payloads and fixtures predating the field "
+            "still validate. Empty maps are preserved as empty maps, distinct from None."
+        ),
+        kind="server_omits_despite_required",
+    ),
     # Spec marks each additive *_fp dollar string required next to its integer
     # *_centicents field. The SDK keeps *_fp optional so a centicents-only
     # payload still parses. The two attributes are separate; there is no alias.
