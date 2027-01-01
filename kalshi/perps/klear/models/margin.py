@@ -98,6 +98,7 @@ MarginReportTypeLiteral = Literal[
     "interest_on_collateral_monthly",
     "interest_on_collateral_monthly_fp",
     "daily_statement",
+    "monthly_statement",
 ]
 """Spec ``MarginReport.report_type`` — the kind of margin report."""
 

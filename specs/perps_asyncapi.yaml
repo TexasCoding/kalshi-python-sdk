@@ -1456,7 +1456,7 @@ components:
               $ref: '#/components/schemas/marketTicker'
             price:
               type: string
-              description: Last traded price in USD as a fixed-point decimal string (4 decimals).
+              description: Last traded price in USD as a fixed-point decimal string (4 decimals). Spread-leg executions do not update this price.
               x-rust-type: common::types::Price
               x-rust-serialize-with: ws::dto::serde_money::serialize_price_dollars
             bid:
