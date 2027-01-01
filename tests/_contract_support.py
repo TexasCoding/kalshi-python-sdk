@@ -1509,8 +1509,11 @@ EXCLUSIONS: dict[tuple[str, str], Exclusion] = {
         kind="wire_normalization",
     ),
     ("kalshi.ws.models.ticker.TickerPayload", "time"): Exclusion(
-        reason="spec marks deprecated; superseded by ts_ms",
-        kind="spec_deprecated",
+        reason=(
+            "spec marks time required; the SDK keeps it optional (None when "
+            "absent) so payloads and fixtures predating the field still validate."
+        ),
+        kind="server_omits_despite_required",
     ),
     ("kalshi.ws.models.orderbook_delta.OrderbookSnapshotPayload", "clock"): Exclusion(
         reason=(
@@ -2833,6 +2836,27 @@ PERPS_EXCLUSIONS: dict[tuple[str, str], Exclusion] = {
         reason=(
             "spec marks instrument_type required; the SDK keeps it optional (None when "
             "absent) so payloads and fixtures predating the field still validate."
+        ),
+        kind="server_omits_despite_required",
+    ),
+    (
+        "kalshi.perps.ws.models.ticker.MarginTickerPayload",
+        "time",
+    ): Exclusion(
+        reason=(
+            "spec marks time required; the SDK keeps it optional (None when "
+            "absent) so payloads and fixtures predating the field still validate."
+        ),
+        kind="server_omits_despite_required",
+    ),
+    (
+        "kalshi.perps.ws.models.user_orders.MarginUserOrderPayload",
+        "created_time",
+    ): Exclusion(
+        reason=(
+            "spec marks created_time required (nullable RFC3339); the SDK keeps "
+            "it optional (None when absent) so payloads and fixtures predating "
+            "the field still validate. Explicit null is preserved as None."
         ),
         kind="server_omits_despite_required",
     ),

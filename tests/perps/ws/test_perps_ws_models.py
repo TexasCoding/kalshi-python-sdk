@@ -16,6 +16,7 @@ accepted by the model) rather than no-extra-kwargs (these models are
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -397,6 +398,60 @@ class TestOrderbookDelta:
         with pytest.raises(ValidationError):
             MarginOrderbookDeltaMessage.model_validate(frame)
 
+    def test_delta_ts_microseconds_roundtrip(self) -> None:
+        frame = {
+            "type": "orderbook_delta",
+            "sid": 1,
+            "seq": 2,
+            "msg": {
+                "market_ticker": "BTC-PERP",
+                "price": "100.5000",
+                "delta": "-3.00",
+                "side": "bid",
+                "ts": "2022-11-22T20:44:01.102456Z",
+                "ts_ms": 1669149841102,
+            },
+        }
+        msg = MarginOrderbookDeltaMessage.model_validate(frame)
+        assert msg.msg.ts == datetime(2022, 11, 22, 20, 44, 1, 102456, tzinfo=UTC)
+        assert msg.msg.ts.microsecond == 102456
+        assert msg.msg.ts_ms == 1669149841102
+        dumped = msg.msg.model_dump(mode="json")
+        assert dumped["ts"] is not None
+        assert "102456" in dumped["ts"]
+        again = MarginOrderbookDeltaPayload.model_validate(
+            {**frame["msg"], "ts": dumped["ts"]}
+        )
+        assert again.ts == msg.msg.ts
+
+    def test_delta_legacy_without_ts(self) -> None:
+        payload = MarginOrderbookDeltaPayload.model_validate(
+            {
+                "market_ticker": "BTC-PERP",
+                "price": "100.5000",
+                "delta": "-3.00",
+                "side": "bid",
+                "ts_ms": 1669149841102,
+            }
+        )
+        assert payload.ts is None
+        assert payload.ts_ms == 1669149841102
+
+    @pytest.mark.parametrize(
+        "invalid", ["not-a-timestamp", "2022-11-22T20:44:01", "", ["2022-11-22T20:44:01Z"]]
+    )
+    def test_delta_invalid_ts_raises(self, invalid: Any) -> None:
+        with pytest.raises(ValidationError):
+            MarginOrderbookDeltaPayload.model_validate(
+                {
+                    "market_ticker": "BTC-PERP",
+                    "price": "100.5000",
+                    "delta": "-3.00",
+                    "side": "bid",
+                    "ts": invalid,
+                }
+            )
+
 
 class TestTicker:
     def _full_frame(self) -> dict[str, Any]:
@@ -486,6 +541,33 @@ class TestTicker:
     def test_ticker_missing_ts_ms_raises(self) -> None:
         frame = self._full_frame()
         frame["msg"].pop("ts_ms")
+        with pytest.raises(ValidationError):
+            MarginTickerMessage.model_validate(frame)
+
+    def test_ticker_time_microseconds_roundtrip(self) -> None:
+        frame = self._full_frame()
+        frame["msg"]["time"] = "2022-11-22T20:44:01.102456Z"
+        msg = MarginTickerMessage.model_validate(frame)
+        assert msg.msg.time == datetime(2022, 11, 22, 20, 44, 1, 102456, tzinfo=UTC)
+        assert msg.msg.time.microsecond == 102456
+        assert msg.msg.ts_ms == 1700000000000
+        dumped = msg.msg.model_dump(mode="json")
+        assert dumped["time"] is not None
+        assert "102456" in dumped["time"]
+        again = MarginTickerPayload.model_validate({**frame["msg"], "time": dumped["time"]})
+        assert again.time == msg.msg.time
+
+    def test_ticker_legacy_without_time(self) -> None:
+        msg = MarginTickerMessage.model_validate(self._full_frame())
+        assert msg.msg.time is None
+        assert msg.msg.ts_ms == 1700000000000
+
+    @pytest.mark.parametrize(
+        "invalid", ["not-a-timestamp", "2022-11-22T20:44:01", "", ["2022-11-22T20:44:01Z"]]
+    )
+    def test_ticker_invalid_time_raises(self, invalid: Any) -> None:
+        frame = self._full_frame()
+        frame["msg"]["time"] = invalid
         with pytest.raises(ValidationError):
             MarginTickerMessage.model_validate(frame)
 
@@ -739,6 +821,9 @@ class TestUserOrders:
         assert msg.msg.ticker == "BTC-PERP"
         assert msg.msg.expiration_ts_ms is None
         assert msg.msg.last_updated_ts_ms is None
+        assert msg.msg.created_time is None
+        assert msg.msg.last_update_time is None
+        assert msg.msg.expiration_time is None
 
     def test_missing_created_ts_ms_raises(self) -> None:
         frame = self._frame()
@@ -765,6 +850,64 @@ class TestUserOrders:
             parsed = MarginUserOrderMessage.model_validate(frame)
             assert parsed.msg.subaccount_type == value
         frame["msg"]["subaccount_type"] = "nope"
+        with pytest.raises(ValidationError):
+            MarginUserOrderMessage.model_validate(frame)
+
+    def test_rfc3339_microseconds_roundtrip(self) -> None:
+        frame = self._frame()
+        frame["msg"]["created_time"] = "2022-11-22T20:44:01.102456Z"
+        frame["msg"]["last_update_time"] = "2022-11-22T20:44:01.102456Z"
+        frame["msg"]["expiration_time"] = "2022-11-22T21:44:01.102456Z"
+        frame["msg"]["last_updated_ts_ms"] = 1669149841102
+        frame["msg"]["expiration_ts_ms"] = 1669153441102
+        msg = MarginUserOrderMessage.model_validate(frame)
+        expected = datetime(2022, 11, 22, 20, 44, 1, 102456, tzinfo=UTC)
+        assert msg.msg.created_time == expected
+        assert msg.msg.last_update_time == expected
+        assert msg.msg.created_time.microsecond == 102456
+        assert msg.msg.expiration_time == datetime(
+            2022, 11, 22, 21, 44, 1, 102456, tzinfo=UTC
+        )
+        assert msg.msg.created_ts_ms == 1700000000000
+        assert msg.msg.last_updated_ts_ms == 1669149841102
+        assert msg.msg.expiration_ts_ms == 1669153441102
+        dumped = msg.msg.model_dump(mode="json")
+        for field in ("created_time", "last_update_time", "expiration_time"):
+            assert dumped[field] is not None
+            assert "102456" in dumped[field]
+        again = MarginUserOrderPayload.model_validate(
+            {**frame["msg"], "created_time": dumped["created_time"]}
+        )
+        assert again.created_time == msg.msg.created_time
+
+    def test_legacy_without_rfc3339_fields(self) -> None:
+        payload = MarginUserOrderPayload.model_validate(self._frame()["msg"])
+        assert payload.created_time is None
+        assert payload.last_update_time is None
+        assert payload.expiration_time is None
+        assert payload.created_ts_ms == 1700000000000
+
+    def test_explicit_null_created_time(self) -> None:
+        frame = self._frame()
+        frame["msg"]["created_time"] = None
+        msg = MarginUserOrderMessage.model_validate(frame)
+        assert msg.msg.created_time is None
+        assert msg.msg.created_ts_ms == 1700000000000
+        dumped = msg.msg.model_dump(mode="json")
+        assert dumped["created_time"] is None
+
+    @pytest.mark.parametrize(
+        "field,invalid",
+        [
+            ("created_time", "not-a-timestamp"),
+            ("created_time", "2022-11-22T20:44:01"),
+            ("last_update_time", "not-a-timestamp"),
+            ("expiration_time", ""),
+        ],
+    )
+    def test_invalid_rfc3339_raises(self, field: str, invalid: Any) -> None:
+        frame = self._frame()
+        frame["msg"][field] = invalid
         with pytest.raises(ValidationError):
             MarginUserOrderMessage.model_validate(frame)
 

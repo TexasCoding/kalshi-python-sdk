@@ -4,7 +4,7 @@ All notable changes to kalshi-sdk will be documented in this file.
 
 ## Unreleased
 
-Additive perps spec drift. No breaking changes. No version bump.
+Additive spec drift. No breaking changes. No version bump.
 
 ### Added
 
@@ -78,6 +78,14 @@ Additive perps spec drift. No breaking changes. No version bump.
   and `GetSettlementEstimateByAssetClassResponse`, and
   `swaps_collateral_balance_deltas` on `SettlementBalanceHistoryEntry`.
   Spec-required; kept optional so older payloads still parse.
+- Core WS `TickerPayload.time` (`AwareDatetime | None`) — RFC3339 with
+  microsecond precision. Spec-required; kept optional so older frames
+  still parse. Existing `ts` (integer seconds) and `ts_ms` are unchanged.
+- Perps WS RFC3339 microsecond timestamps: `MarginOrderbookDeltaPayload.ts`,
+  `MarginTickerPayload.time`, and `MarginUserOrderPayload.created_time`
+  (nullable) / `last_update_time` / `expiration_time`. Ticker `time` and
+  user-order `created_time` are spec-required; kept optional so older
+  messages still parse. Millisecond `*_ms` fields are unchanged.
 
 ### Changed
 
@@ -95,6 +103,13 @@ Additive perps spec drift. No breaking changes. No version bump.
   400 `invalid_parameters`. The SDK does not enforce these local limits
   (including generator-only 247/8 tags). `GET /communications/rfq_batches`
   returns the first batch in full even if it exceeds 100 child RFQs.
+- Core WS RFC3339 fields on orderbook delta (`ts`), ticker (`time`), and
+  user orders (`created_time`, `last_update_time`, `expiration_time`) are
+  no longer deprecated; they carry microsecond precision. Trade and fill
+  `ts` remain deprecated integer seconds.
+- Perps WS conflated `orderbook_delta`: `ts` and `ts_ms` give the time of
+  the latest change included in each delta and can decrease between
+  deltas. Follow `seq` for delivery order.
 
 ### Docs
 
@@ -116,6 +131,8 @@ Additive perps spec drift. No breaking changes. No version bump.
 - Eligible self-clearing member transfers between Predictions and Perps;
   liquidity incentive daily reward pools from January 1, 2027, and the
   meaning of `paid_out`.
+- Core and perps WS RFC3339 microsecond timestamps; conflated perps
+  orderbook-delta `ts` / `ts_ms` semantics.
 
 ## 22.25.0 — 2026-12-16
 

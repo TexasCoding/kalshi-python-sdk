@@ -46,6 +46,7 @@ from kalshi.ws.models.multivariate import (
 from kalshi.ws.models.order_group import OrderGroupMessage, OrderGroupPayload
 from kalshi.ws.models.orderbook_delta import (
     OrderbookDeltaMessage,
+    OrderbookDeltaPayload,
     OrderbookSnapshotMessage,
 )
 from kalshi.ws.models.ticker import TickerMessage, TickerPayload
@@ -1963,6 +1964,132 @@ class TestIssue331OrderbookDeltaTsAwareDatetime:
                     "ts": "2026-04-19T18:43:37",
                 }
             )
+
+
+_RFC3339_US = "2022-11-22T20:44:01.102456Z"
+_DT_US = datetime(2022, 11, 22, 20, 44, 1, 102456, tzinfo=UTC)
+
+
+class TestRfc3339MicrosecondTimestamps:
+    """RFC3339 fields carry microsecond precision; millisecond siblings stay."""
+
+    def _assert_roundtrip(
+        self, model_cls: type, payload: dict[str, object], field: str
+    ) -> None:
+        parsed = model_cls.model_validate(payload)
+        value = getattr(parsed, field)
+        assert value == _DT_US
+        assert value.microsecond == 102456
+        dumped = parsed.model_dump(mode="json")
+        assert dumped[field] is not None
+        assert "102456" in dumped[field]
+        again = model_cls.model_validate({**payload, field: dumped[field]})
+        assert getattr(again, field) == value
+
+    def test_ticker_time_microseconds_roundtrip(self) -> None:
+        payload = ticker_payload_dict(time=_RFC3339_US)
+        self._assert_roundtrip(TickerPayload, payload, "time")
+        parsed = TickerPayload.model_validate(payload)
+        assert parsed.ts == 1735689600
+        assert parsed.ts_ms == 1735689600000
+
+    def test_ticker_legacy_without_time(self) -> None:
+        parsed = TickerPayload.model_validate(ticker_payload_dict())
+        assert parsed.time is None
+        assert parsed.ts == 1735689600
+        assert parsed.ts_ms == 1735689600000
+
+    @pytest.mark.parametrize(
+        "invalid", ["not-a-timestamp", "2022-11-22T20:44:01", "", ["2022-11-22T20:44:01Z"]]
+    )
+    def test_ticker_invalid_time_raises(self, invalid: object) -> None:
+        with pytest.raises(ValidationError):
+            TickerPayload.model_validate(ticker_payload_dict(time=invalid))
+
+    def test_orderbook_delta_ts_microseconds_roundtrip(self) -> None:
+        payload = {
+            "market_ticker": "T",
+            "market_id": "x",
+            "price_dollars": "0.5500",
+            "delta_fp": "10.00",
+            "side": "yes",
+            "ts": _RFC3339_US,
+            "ts_ms": 1669149841102,
+        }
+        self._assert_roundtrip(OrderbookDeltaPayload, payload, "ts")
+        parsed = OrderbookDeltaPayload.model_validate(payload)
+        assert parsed.ts_ms == 1669149841102
+
+    def test_orderbook_delta_legacy_without_ts(self) -> None:
+        parsed = OrderbookDeltaPayload.model_validate(
+            {
+                "market_ticker": "T",
+                "market_id": "x",
+                "price_dollars": "0.5500",
+                "delta_fp": "10.00",
+                "side": "yes",
+                "ts_ms": 1669149841102,
+            }
+        )
+        assert parsed.ts is None
+        assert parsed.ts_ms == 1669149841102
+
+    @pytest.mark.parametrize(
+        "invalid", ["not-a-timestamp", "2022-11-22T20:44:01", "", ["2022-11-22T20:44:01Z"]]
+    )
+    def test_orderbook_delta_invalid_ts_raises(self, invalid: object) -> None:
+        with pytest.raises(ValidationError):
+            OrderbookDeltaPayload.model_validate(
+                {
+                    "market_ticker": "T",
+                    "market_id": "x",
+                    "price_dollars": "0.5500",
+                    "delta_fp": "10.00",
+                    "side": "yes",
+                    "ts": invalid,
+                }
+            )
+
+    def test_user_orders_rfc3339_microseconds_roundtrip(self) -> None:
+        payload = user_orders_payload_dict(
+            created_time=_RFC3339_US,
+            last_update_time=_RFC3339_US,
+            expiration_time=_RFC3339_US,
+            created_ts_ms=1669149841102,
+            last_updated_ts_ms=1669149841102,
+            expiration_ts_ms=1669153441102,
+        )
+        parsed = UserOrdersPayload.model_validate(payload)
+        assert parsed.created_time == _DT_US
+        assert parsed.last_update_time == _DT_US
+        assert parsed.expiration_time == _DT_US
+        assert parsed.created_time.microsecond == 102456
+        dumped = parsed.model_dump(mode="json")
+        for field in ("created_time", "last_update_time", "expiration_time"):
+            assert dumped[field] is not None
+            assert "102456" in dumped[field]
+        assert parsed.created_ts_ms == 1669149841102
+        assert parsed.last_updated_ts_ms == 1669149841102
+        assert parsed.expiration_ts_ms == 1669153441102
+
+    def test_user_orders_legacy_without_optional_rfc3339(self) -> None:
+        parsed = UserOrdersPayload.model_validate(user_orders_payload_dict())
+        assert parsed.last_update_time is None
+        assert parsed.expiration_time is None
+        assert parsed.created_ts_ms == 1735689600000
+
+    @pytest.mark.parametrize(
+        "field,invalid",
+        [
+            ("created_time", "not-a-timestamp"),
+            ("created_time", "2022-11-22T20:44:01"),
+            ("last_update_time", "not-a-timestamp"),
+            ("expiration_time", ""),
+        ],
+    )
+    def test_user_orders_invalid_rfc3339_raises(self, field: str, invalid: object) -> None:
+        with pytest.raises(ValidationError):
+            UserOrdersPayload.model_validate(user_orders_payload_dict(**{field: invalid}))
 
 
 class TestIssue353EnvelopeTypeLiteralNarrowing:

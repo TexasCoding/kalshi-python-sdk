@@ -50,7 +50,17 @@ SDK's perspective on it.
 | `subscribe_ebattle_scores` | `ebattle_scores` | `ebattle_scores` / `ebattle_scores_matchlist` | `EbattleScoresMessage` / `EbattleScoresMatchlistMessage` | private |
 
 The `type` column matters when filtering raw logs — note the singular forms
-for `user_order` and `market_position`. The standalone `multivariate` /
+for `user_order` and `market_position`.
+
+Ticker, orderbook-delta, and user-order payloads carry RFC3339 timestamps
+with microsecond precision (`TickerPayload.time`, `OrderbookDeltaPayload.ts`,
+`UserOrdersPayload.created_time` / `last_update_time` / `expiration_time`)
+alongside the existing millisecond integers (`ts_ms`, `created_ts_ms`, …).
+`time` is spec-required; the SDK keeps it optional so older ticker frames
+still parse. Trade and fill `ts` fields remain deprecated integer seconds.
+The SDK does not convert between RFC3339 and millisecond siblings.
+
+The standalone `multivariate` /
 `multivariate_lookup` channel was removed from AsyncAPI (SDK v10.0.0).
 The standalone `batch_communications` channel was removed from AsyncAPI
 (SDK v22.4.0, 16 → 15 spec channels); RFQ-batch notifications now ride

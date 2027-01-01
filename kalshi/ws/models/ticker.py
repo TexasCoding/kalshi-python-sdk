@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import AliasChoices, BaseModel, Field
+from pydantic import AliasChoices, AwareDatetime, BaseModel, Field
 
 from kalshi.types import DollarDecimal, FixedPointCount
 
@@ -14,7 +14,8 @@ class TickerPayload(BaseModel):
 
     Wire format per AsyncAPI spec: ``yes_bid_dollars`` / ``yes_ask_dollars`` are
     dollar-decimal strings; ``ts`` is an integer Unix timestamp (seconds);
-    ``_fp`` fields are fixed-point count strings.
+    ``ts_ms`` is Unix milliseconds; ``time`` is RFC3339 with microsecond
+    precision. ``_fp`` fields are fixed-point count strings.
     """
 
     market_ticker: str
@@ -51,12 +52,15 @@ class TickerPayload(BaseModel):
         validation_alias=AliasChoices("last_trade_size_fp", "last_trade_size"),
     )
     ts: int
-    # v0.14+ backfill (#162). Spec promotes ts_ms (Unix ms) as the primary
-    # timestamp; ts (seconds) stays for compat. Do NOT auto-convert.
+    # v0.14+ backfill (#162). ts (integer seconds) stays for compat and is
+    # still deprecated upstream. ts_ms is Unix milliseconds. Do NOT auto-convert.
     price: DollarDecimal = Field(
         validation_alias=AliasChoices("price_dollars", "price"),
     )
     ts_ms: int
+    # RFC3339 with microsecond precision. Spec-required; kept optional
+    # (None when absent) so older messages still parse. See EXCLUSIONS.
+    time: AwareDatetime | None = None
     model_config = {"extra": "allow", "populate_by_name": True}
 
 

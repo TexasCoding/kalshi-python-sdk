@@ -5,7 +5,7 @@ orderbook_delta.py``): perps book sides are ``bid``/``ask`` (NOT ``yes``/
 ``no``), snapshot levels are ``priceLevelDollarsCountFp`` =
 ``[price_in_dollars, contract_count_fp]`` string pairs under ``bid``/``ask``
 arrays, and the delta carries a single-sided ``price``/``delta``/``side`` plus
-an epoch-ms ``ts_ms`` (NOT an RFC3339 ``ts``).
+optional ``ts`` (RFC3339, microsecond precision) and ``ts_ms`` (epoch ms).
 """
 
 from __future__ import annotations
@@ -13,7 +13,7 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, BeforeValidator, Field
+from pydantic import AwareDatetime, BaseModel, BeforeValidator, Field
 
 from kalshi.perps.models.common import SubaccountTypeLiteral
 from kalshi.perps.ws.models._common import (
@@ -95,7 +95,10 @@ class MarginOrderbookDeltaPayload(BaseModel):
 
     Single-sided incremental update. ``price`` is a dollar-decimal string,
     ``delta`` is a fixed-point count string (may be negative), ``side`` is
-    ``bid``/``ask``. ``ts_ms`` is epoch milliseconds (``int``), NOT RFC3339.
+    ``bid``/``ask``. ``ts`` is RFC3339 with microsecond precision; ``ts_ms``
+    is epoch milliseconds. In conflated (batched) mode both give the time of
+    the latest change included in each delta; they can decrease between
+    deltas — follow the subscription's ``seq`` for delivery order.
     ``subaccount_type`` is present only when ``subaccount`` is.
     """
 
@@ -108,6 +111,7 @@ class MarginOrderbookDeltaPayload(BaseModel):
     subaccount: int | None = None
     subaccount_type: SubaccountTypeLiteral | None = None
     ts_ms: int | None = None
+    ts: AwareDatetime | None = None
     model_config = {"extra": "allow", "populate_by_name": True}
 
 

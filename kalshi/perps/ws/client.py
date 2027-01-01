@@ -12,8 +12,9 @@ Exposes both the **generic** command surface — ``subscribe(channel, params)``,
 helpers, with the dispatcher's ``MESSAGE_MODELS`` and the orderbook-apply seam
 fully wired.
 
-Timestamp convention: the recv path never coerces timestamps; the channel
-payloads carry epoch-ms ``int`` ``*_ms`` fields that flow through as-is.
+Timestamp convention: the recv path never coerces timestamps. Channel
+payloads carry epoch-ms ``int`` ``*_ms`` fields and optional RFC3339
+siblings; both flow through as-is.
 """
 
 from __future__ import annotations
@@ -627,6 +628,10 @@ class PerpsWebSocket:
         ``orderbook_snapshot`` before incremental ``orderbook_delta`` frames.
         Sequenced + gap-sensitive: overflow is ``ERROR`` (a drop here would
         desync the local book rather than just lose a coalesced sample).
+
+        In conflated (batched) mode, ``msg.ts`` and ``msg.ts_ms`` give the time
+        of the latest change included in each delta and can decrease between
+        deltas. Follow ``seq`` for delivery order.
 
         Note: ``MarginOrderbookSnapshotMessage.msg.bid`` / ``.ask`` become live
         dicts owned by the :class:`PerpsOrderbookManager` after dispatch — they

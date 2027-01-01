@@ -61,8 +61,8 @@ class UserOrdersPayload(BaseModel):
     expiration_time: AwareDatetime | None = None
     subaccount_number: int | None = None
     # v0.14+ backfill (#162). outcome_side/book_side/self_trade_prevention_type
-    # mirror Order from #159. *_ts_ms (Unix ms) supersede the *_time RFC3339
-    # siblings — both stay; do NOT auto-convert.
+    # mirror Order from #159. *_time is RFC3339 with microsecond precision;
+    # *_ts_ms is Unix milliseconds. Both stay; do NOT auto-convert.
     outcome_side: SideLiteral
     book_side: BookSideLiteral
     self_trade_prevention_type: SelfTradePreventionTypeLiteral | None = None

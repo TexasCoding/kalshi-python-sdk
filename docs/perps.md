@@ -232,9 +232,14 @@ perps.portfolio.cancel_cross_exit_trigger("BTC-PERP", trig.id)
   to avoid binary-float drift.
 - **REST** timestamps are RFC3339 (`AwareDatetime`); some query/response fields are
   Unix-seconds `int`.
-- **WebSocket** timestamps are Unix epoch **milliseconds** on `*_ms`-suffixed
-  fields (`ts_ms`, `created_ts_ms`, `next_funding_time_ms`, …) — a real parsing
-  difference from the event-contract WS.
+- **WebSocket** `*_ms` fields (`ts_ms`, `created_ts_ms`, `next_funding_time_ms`, …)
+  are Unix epoch **milliseconds** (`int`). Orderbook deltas also carry optional
+  `ts`, tickers optional `time`, and user orders optional `created_time` /
+  `last_update_time` / `expiration_time` — RFC3339 with microsecond precision
+  (`AwareDatetime | None`). Spec marks ticker `time` and user-order
+  `created_time` required (`created_time` may be null); the SDK keeps both
+  optional so older messages still parse. Do not convert between the RFC3339
+  and millisecond siblings.
 - **Notional values** — `MarginMarket` (REST) and the margin ticker WS payload
   carry optional `volume_notional_value` / `volume_24h_notional_value` /
   `open_interest_notional_value` (`DollarDecimal | None`); `MarginMarketCandlestick`
@@ -432,7 +437,10 @@ Ten data channels — `orderbook_delta` (snapshot + delta, sequenced), `ticker`,
 `corporate_actions`, `market_lifecycle_v2`, `exchange_status`. The connection,
 sequence-gap detection, reconnect, and backpressure machinery are reused from
 the event-contract WS stack (see [WebSocket](websockets.md)); the perps
-orderbook is `bid` / `ask`. The prediction-only channels
+orderbook is `bid` / `ask`. On conflated (batched) `orderbook_delta`, `msg.ts`
+and `msg.ts_ms` give the time of the latest change included in each delta.
+Those timestamps can decrease between deltas; follow the subscription's `seq`
+for delivery order. The prediction-only channels
 (`market_positions`, `multivariate*`, `communications`,
 `cfbenchmarks_value`) have no perps counterpart. `corporate_actions` streams
 applied split / final-settlement / ticker-change notices (cash actions are

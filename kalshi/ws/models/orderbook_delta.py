@@ -93,8 +93,10 @@ class OrderbookDeltaPayload(BaseModel):
 
     Wire format per AsyncAPI spec and confirmed on demo: ``price_dollars`` is
     a dollar-decimal string (e.g. ``"0.0200"``), ``delta_fp`` is a fixed-point
-    count string (e.g. ``"10.00"``, may be negative), ``ts`` is an RFC3339
-    timestamp string (e.g. ``"2026-04-19T18:43:37.662364Z"``).
+    count string (e.g. ``"10.00"``, may be negative), ``ts`` is RFC3339 with
+    microsecond precision (e.g. ``"2026-04-19T18:43:37.662364Z"``), and
+    ``ts_ms`` is Unix milliseconds. Both timestamps are optional; do not
+    auto-convert between them.
     """
 
     market_ticker: str
@@ -109,7 +111,8 @@ class OrderbookDeltaPayload(BaseModel):
     client_order_id: str | None = None
     subaccount: int | None = None
     ts: AwareDatetime | None = None
-    # v0.14+ backfill (#162). ts_ms (Unix ms) supersedes ts (RFC3339).
+    # Unix milliseconds sibling of ``ts`` (RFC3339, microsecond precision).
+    # Both stay; do NOT auto-convert.
     ts_ms: int | None = None
     clock: int | None = None
     model_config = {"extra": "allow", "populate_by_name": True}

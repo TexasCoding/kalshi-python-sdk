@@ -2061,8 +2061,8 @@ components:
               price_dollars: "0.9600"
               delta_fp: "-54.00"
               side: "yes"
-              ts: "2022-11-22T20:44:01Z"
-              ts_ms: 1669149841000
+              ts: "2022-11-22T20:44:01.102456Z"
+              ts_ms: 1669149841102
 
     cfbenchmarksValue:
       name: cfbenchmarks_value
@@ -2231,8 +2231,8 @@ components:
               yes_ask_size_fp: "150.00"
               last_trade_size_fp: "25.00"
               ts: 1669149841
-              ts_ms: 1669149841000
-              time: "2022-11-22T20:44:01Z"
+              ts_ms: 1669149841102
+              time: "2022-11-22T20:44:01.102456Z"
 
     trade:
       name: trade
@@ -2627,8 +2627,8 @@ components:
               client_order_id: "my-order-1"
               order_group_id: "og_123"
               self_trade_prevention_type: "taker_at_cross"
-              created_time: "2024-12-01T10:00:00Z"
-              created_ts_ms: 1733047200000
+              created_time: "2024-12-01T10:00:00.123456Z"
+              created_ts_ms: 1733047200123
               expiration_time: "2024-12-01T11:00:00Z"
               expiration_ts_ms: 1733050800000
               subaccount_number: 0
@@ -3974,8 +3974,9 @@ components:
                 Contains the client_order_id of your order that triggered this delta.
             ts:
               type: string
-              deprecated: true
-              description: Deprecated - Optional timestamp for when the orderbook change was recorded (RFC3339, truncated to milliseconds). Use ts_ms instead.
+              x-rust-type: common::types::Timestamp
+              x-rust-serialize-with: crate::wire::serialize_optional_order_time
+              description: Order book update time (RFC3339, microsecond precision).
               format: date-time
             ts_ms:
               type: integer
@@ -4075,8 +4076,7 @@ components:
               format: int64
             time:
               type: string
-              deprecated: true
-              description: Deprecated - Timestamp for when the update happened (RFC3339, truncated to milliseconds). Use ts_ms instead.
+              description: Ticker update time (RFC3339, microsecond precision).
               format: date-time
         sending_ts_ms:
           $ref: '#/components/schemas/sendingTimestampMs'
@@ -4887,22 +4887,19 @@ components:
               type: [string, "null"]
               x-rust-type: common::types::Timestamp
               x-rust-serialize-with: crate::wire::serialize_optional_order_time
-              deprecated: true
-              description: Deprecated - Order creation time in RFC3339 format, truncated to milliseconds. Use created_ts_ms instead.
+              description: Order creation time (RFC3339, microsecond precision).
               format: date-time
             last_update_time:
               type: string
               x-rust-type: common::types::Timestamp
               x-rust-serialize-with: crate::wire::serialize_optional_order_time
-              deprecated: true
-              description: Deprecated - Last update time in RFC3339 format, truncated to milliseconds. Use last_updated_ts_ms instead.
+              description: Last update time (RFC3339, microsecond precision).
               format: date-time
             expiration_time:
               type: string
               x-rust-type: common::types::Timestamp
               x-rust-serialize-with: crate::wire::serialize_optional_order_time
-              deprecated: true
-              description: Deprecated - Order expiration time in RFC3339 format, truncated to milliseconds. Use expiration_ts_ms instead.
+              description: Order expiration time (RFC3339, microsecond precision).
               format: date-time
             expiration_ts_ms:
               type: integer
