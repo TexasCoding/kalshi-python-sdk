@@ -17,14 +17,12 @@ Two model families:
   use ``model_config = {"extra": "allow", "populate_by_name": True}`` so a
   future additive server field doesn't break parsing.
 
-Timestamp convention (CRITICAL — perps differs from the event-contract WS):
-perps WS timestamps are **Unix epoch milliseconds** (``int``) carried on
-``_ms``-suffixed field names. None of those fields appear on the control/command
-envelopes in this module (only ``seq``/``sid``/``id``/``code`` are integers
-here), but the channel payload models added by #398 will carry ``ts_ms``,
-``created_ts_ms``, ``last_updated_ts_ms``, ``expiration_ts_ms`` and
-``next_funding_time_ms`` as raw ``int`` epoch-ms — the parse path stays
-int-typed and MUST NOT coerce them to RFC3339 ``datetime`` objects.
+Timestamp convention: perps WS ``*_ms`` fields are **Unix epoch milliseconds**
+(``int``). Channel payloads also carry optional RFC3339 siblings (``ts``,
+``time``, ``created_time``, ``last_update_time``, ``expiration_time``) with
+microsecond precision. Do not auto-convert between the two. None of those
+fields appear on the control/command envelopes in this module (only
+``seq``/``sid``/``id``/``code`` are integers here).
 
 Likewise, perps order/book sides are ``bid``/``ask`` (:class:`PerpsBookSide`),
 **not** the prediction API's ``yes``/``no``. Channel payload prices ride as
@@ -48,6 +46,7 @@ class PerpsChannel(StrEnum):
     ORDERBOOK_DELTA = "orderbook_delta"
     TICKER = "ticker"
     TRADE = "trade"
+    AUCTION = "auction"
     FILL = "fill"
     USER_ORDERS = "user_orders"
     ORDER_GROUP_UPDATES = "order_group_updates"

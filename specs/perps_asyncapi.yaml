@@ -6,13 +6,14 @@ info:
     WebSocket API for receiving real-time market data notifications and updates on Kalshi perps markets.
 
     JSON is the default. Offer `kalshi.margin.sbe.v1` to receive binary data for order books,
-    trades, tickers, fills, user orders and order-group updates. Commands and control responses
+    trades, tickers, fills, user orders, and order-group updates. Commands and control responses
     use JSON text. See [Binary Margin WebSocket data](/margin-ws/websockets/binary-data).
 
     Supported channels:
     - `orderbook_delta`
     - `ticker`
     - `trade`
+    - `auction`
     - `fill`
     - `user_orders`
     - `order_group_updates`
@@ -34,7 +35,7 @@ info:
     | 5 | Unknown command | Invalid command name |
     | 7 | Unknown subscription ID | Subscription ID not found. An `unsubscribe` listing several `sids` still unsubscribes the ones that exist, then returns this error for the rest |
     | 8 | Unknown channel name | Invalid channel in subscribe, or a channel that has no binary encoding requested on a binary-data connection |
-    | 9 | Authentication required | Your API key is not entitled to this channel: a key limited to market data on `fill`, `user_orders` or `order_group_updates` |
+    | 9 | Authentication required | Your API key is not entitled to this channel: a key limited to market data on `fill`, `user_orders`, or `order_group_updates` |
     | 10 | Channel error | Channel-specific error |
     | 11 | Invalid parameter | A parameter value the server rejects, such as a market ticker that does not exist (returned in `market_ticker`) or an `update_interval_ms` that differs from the existing orderbook subscription (the message is then `update_interval_ms cannot change on an existing subscription`) |
     | 12 | Exactly one subscription ID is required | For update_subscription |
@@ -45,7 +46,7 @@ info:
     | 25 | Subscription buffer overflow | The subscription fell too far behind and was ended |
     | 26 | Subscription market limit exceeded | The command would take an `orderbook_delta` subscription over 500,000 markets. No markets are added to that subscription |
     | 27 | Too many requests | `subscribe` / `add_markets` commands for an `orderbook_delta` subscription were sent too fast. No markets are added to that subscription; wait briefly and send its markets again |
-    | 29 | update_interval_ms must be 0, 100 or 1000 | Invalid update_interval_ms on orderbook_delta |
+    | 29 | update_interval_ms must be 0, 100, or 1000 | Invalid update_interval_ms on orderbook_delta |
 
     ## Terminal Errors
 
@@ -106,14 +107,14 @@ channels:
     description: |
       Main WebSocket connection endpoint.
       Authentication is required during the WebSocket handshake: send the `KALSHI-ACCESS-KEY`,
-      `KALSHI-ACCESS-SIGNATURE` and `KALSHI-ACCESS-TIMESTAMP` headers, signing the timestamp followed by
+      `KALSHI-ACCESS-SIGNATURE`, and `KALSHI-ACCESS-TIMESTAMP` headers, signing the timestamp followed by
       `GET` and the path `/trade-api/ws/v2/margin`. Clients requesting binary data
       should verify the HTTP 101 response echoes `Sec-WebSocket-Protocol: kalshi.margin.sbe.v1`.
 
       **One subscription per channel:** a connection holds at most one subscription to each channel. A `subscribe` naming a channel
       you are already subscribed to does not create a second subscription or return `subscribed`. It is applied to the existing `sid`:
       on channels with a market filter it adds the listed markets and returns `ok`, or returns an `error`. An empty filter means all
-      markets, so on a `trade`, `fill`, `user_orders` or `corporate_actions` subscription created without a market filter the listed markets
+      markets, so on a `trade`, `auction`, `fill`, `user_orders`, or `corporate_actions` subscription created without a market filter the listed markets
       become its filter and it stops receiving the others. A `ticker` subscription created without a market filter cannot be narrowed
       this way: the repeated `subscribe`, like `update_subscription`, returns error code 13, so `unsubscribe`, wait for `unsubscribed`, then `subscribe` again
       naming the markets. `orderbook_delta` always has a market filter. To change other parameters, `unsubscribe`, wait for `unsubscribed`, then `subscribe` again.
@@ -180,7 +181,7 @@ channels:
       - authenticated connection
       - market specification required via `market_ticker` or `market_tickers`; a first `subscribe` that names no market returns error code 2. On an existing subscription, a repeated `subscribe` with the existing `update_interval_ms`, or an `update_subscription`, that names no market returns error code 14. These channel rules apply to commands that pass command validation; a command that fails validation returns that validation error instead (see the error code table)
       - sends `orderbook_snapshot` first, then incremental `orderbook_delta` updates. A snapshot omits `bid` or `ask` when that side of the book is empty
-      - `delta` is the signed change in resting contracts at `price` on `side`. `client_order_id`, `subaccount`, `subaccount_type` and `last_update_reason` are present only on deltas caused by your own orders
+      - `delta` is the signed change in resting contracts at `price` on `side`. `client_order_id`, `subaccount`, `subaccount_type`, and `last_update_reason` are present only on deltas caused by your own orders
       - supports `update_subscription` with `add_markets` and `delete_markets`
       - supports `get_snapshot` on `update_subscription` to request a fresh snapshot without changing the subscribed markets. Apply every returned snapshot as a replacement for that market's local book
       - each connection has one `orderbook_delta` subscription. A repeated `subscribe` adds new markets to its existing `sid` and sends no snapshot for markets already subscribed
@@ -189,8 +190,8 @@ channels:
         `orderbook_delta` per changed price level per window. A window starts with its first held change; processing and transport can delay delivery. Updates to your own orders
         within any subaccount restriction and snapshots bypass the interval. A snapshot replaces any unsent held changes for its market, and `seq` stays contiguous.
         Omit it or set it to `0` for real-time updates, the default
-      - levels whose held changes cancel out are skipped. `ts_ms` is the timestamp of the latest change included in each delta;
-        it can decrease between deltas and is not a completeness watermark. Follow the subscription's `seq` for delivery order
+      - levels whose held changes cancel out are skipped. `ts` and `ts_ms` give the time of the latest change included in each delta.
+        These timestamps can decrease between deltas. Follow the subscription's `seq` for delivery order
       - changes to other participants' orders, including liquidity your trades consume, remain held. Between flushes,
         public levels can lag your own orders and the book can appear locked or crossed. A flush has separate delta messages and no end-of-flush message
       - apply every delta in `seq` order within its subscription. Recover a gap with `get_snapshot` for all subscribed markets,
@@ -229,7 +230,7 @@ channels:
     address: market_lifecycle_v2
     title: Market Lifecycle
     description: |
-      Market deactivation, pre-open and activation notifications.
+      Market deactivation, pre-open, and activation notifications.
 
       The channel sends nothing when a market is finally settled. Drop a market's
       `is_deactivated` and `is_pre_open` when `corporate_actions` sends its `final_settlement`.
@@ -287,11 +288,39 @@ channels:
       trade:
         $ref: '#/components/messages/trade'
 
+  auction:
+    address: auction
+    title: Opening Auction
+    description: |
+      The indicative opening price of a market in a pre-open session that accepts crossing orders,
+      and the result of its opening auction.
+
+      `indicative_opening_price` is sent when the price or quantity at which the resting orders
+      would trade if the auction ran now changes. A `count` of "0.00" with no price means there is
+      no indicative opening price. `auction` is sent once when an opening auction trades: every
+      order it fills trades at `price`, and `count` is the total quantity traded.
+      Auction trades are not sent on `trade`.
+
+      Requirements:
+      - no additional channel-level auth beyond the authenticated WebSocket connection
+      - market specification optional via `market_ticker` or `market_tickers`
+      - no snapshot on subscribe
+      - supports `update_subscription` with `add_markets` and `delete_markets`
+      - a repeated `subscribe` or an `update_subscription` without `market_ticker`/`market_tickers` returns error code 14
+      - an empty market filter means all markets, so adding markets to a subscription created without a filter narrows it: after `add_markets`, or a repeated `subscribe` naming markets, it receives only those markets. Removing the last market with `delete_markets` removes the filter, and the subscription receives every market again
+    messages:
+      indicativeOpeningPrice:
+        $ref: '#/components/messages/indicativeOpeningPrice'
+      auction:
+        $ref: '#/components/messages/auction'
+
   fill:
     address: fill
     title: User Fills
     description: |
       Private fill notifications for the authenticated user on the margin exchange. `side` is `bid` when you bought and `ask` when you sold.
+
+      In an opening auction, your order gets one `fill` per opposing order it trades against. Both sides share a `trade_id` and have `is_taker` set to true.
 
       Requirements:
       - authenticated connection
@@ -339,16 +368,8 @@ channels:
     address: exchange_status
     title: Exchange Status
     description: |
-      Sent when trading is paused or resumed exchange-wide, or when the exchange status changes.
-      Trading messages carry `trading_active`. Exchange status messages carry `exchange_active`.
-      Both flags mean the same as in `GET /trade-api/v2/margin/exchange/status`,
-      and trading is open exchange-wide only while both are true. A message can repeat the current
-      value. Per-market halts and trading-hours closes are sent on `market_lifecycle_v2`, not on this
-      channel; a market is open only while both channels show it open.
-
-      There is no snapshot: after subscribing, read `GET /trade-api/v2/margin/exchange/status` for
-      the current values, and do both again after every reconnect. A message received after
-      subscribing supersedes that response for the flag it carries.
+      Track `trading_active` and `exchange_active` by `instrument_type`. Both must be true for trading
+      to be open. See `market_lifecycle_v2` for per-market halts and trading hours.
     messages:
       exchangeStatus:
         $ref: '#/components/messages/exchangeStatus'
@@ -575,6 +596,26 @@ operations:
     tags:
       - name: market-data
 
+  receiveIndicativeOpeningPrice:
+    action: send
+    title: Indicative Opening Price
+    channel:
+      $ref: '#/channels/auction'
+    messages:
+      - $ref: '#/channels/auction/messages/indicativeOpeningPrice'
+    tags:
+      - name: market-data
+
+  receiveAuction:
+    action: send
+    title: Opening Auction Result
+    channel:
+      $ref: '#/channels/auction'
+    messages:
+      - $ref: '#/channels/auction/messages/auction'
+    tags:
+      - name: market-data
+
   receiveFill:
     action: send
     title: Fill Notification
@@ -759,7 +800,7 @@ components:
     marketLifecycleV2:
       name: market_lifecycle_v2
       title: Market Lifecycle V2
-      summary: Market deactivated, entered a pre-open session or activated
+      summary: Market deactivated, entered a pre-open session, or activated
       contentType: application/json
       payload:
         $ref: '#/components/schemas/marginMarketLifecycleV2Payload'
@@ -817,6 +858,57 @@ components:
       contentType: application/json
       payload:
         $ref: '#/components/schemas/marginTradePayload'
+    indicativeOpeningPrice:
+      name: indicative_opening_price
+      title: Indicative Opening Price
+      summary: Price and quantity at which the opening auction would trade if it ran now
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/marginIndicativeOpeningPricePayload'
+      examples:
+        - name: crossed
+          summary: Resting orders cross
+          payload:
+            type: indicative_opening_price
+            sending_ts_ms: 1792000860150
+            sid: 14
+            seq: 2
+            msg:
+              market_ticker: "KXNVDAPERP"
+              indicative_opening_price: "101.0000"
+              count: "10.00"
+              ts_ms: 1792000860123
+        - name: withdrawn
+          summary: Resting orders no longer cross
+          payload:
+            type: indicative_opening_price
+            sending_ts_ms: 1792000880150
+            sid: 15
+            seq: 2
+            msg:
+              market_ticker: "KXNVDAPERP"
+              count: "0.00"
+              ts_ms: 1792000880123
+    auction:
+      name: auction
+      title: Opening Auction Result
+      summary: Price and total quantity traded in an opening auction
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/marginAuctionPayload'
+      examples:
+        - name: auction
+          summary: Opening auction traded
+          payload:
+            type: auction
+            sending_ts_ms: 1792000900150
+            sid: 14
+            seq: 3
+            msg:
+              market_ticker: "KXNVDAPERP"
+              price: "101.0000"
+              count: "10.00"
+              ts_ms: 1792000900123
     fill:
       name: fill
       title: Fill Update
@@ -860,13 +952,14 @@ components:
         $ref: '#/components/schemas/marginExchangeStatusPayload'
       examples:
         - name: tradingPaused
-          summary: Trading paused exchange-wide
+          summary: Trading paused for futures
           payload:
             type: exchange_status
             sending_ts_ms: 1733047200123
             sid: 3
             seq: 1
             msg:
+              instrument_type: future
               trading_active: false
               ts_ms: 1733047200000
 
@@ -895,7 +988,7 @@ components:
         Sequential number that should be checked if you want to guarantee you received all the messages. Used for snapshot/delta consistency.
         Each subscription (`sid`) has its own sequence, starting at 1 and increasing by 1 with every message that carries `seq`.
         On channels whose data messages carry `seq`, `ok` and `error` responses sent on that `sid` also take a sequence number.
-        `ticker`, `fill` and `user_orders` data messages carry no `seq`; on every channel the final `unsubscribed` does.
+        `ticker`, `fill`, and `user_orders` data messages carry no `seq`; on every channel the final `unsubscribed` does.
       minimum: 1
 
     marketTicker:
@@ -910,6 +1003,10 @@ components:
     bookSide:
       type: string
       enum: ["bid", "ask"]
+
+    instrumentType:
+      type: string
+      enum: ["future", "swap"]
 
     selfTradePreventionType:
       type: string
@@ -984,7 +1081,7 @@ components:
               minItems: 1
               items:
                 type: string
-                enum: ["orderbook_delta", "ticker", "trade", "fill", "user_orders", "order_group_updates", "corporate_actions", "market_lifecycle_v2", "exchange_status"]
+                enum: ["orderbook_delta", "ticker", "trade", "auction", "fill", "user_orders", "order_group_updates", "corporate_actions", "market_lifecycle_v2", "exchange_status"]
             market_ticker:
               type: string
             market_tickers:
@@ -998,7 +1095,7 @@ components:
               default: false
             skip_ticker_ack:
               type: boolean
-              description: If true, `ok` responses on `orderbook_delta`, `ticker`, `trade`, `fill` and `user_orders` subscriptions omit the `market_tickers` list.
+              description: If true, `ok` responses on `orderbook_delta`, `ticker`, `trade`, `fill`, and `user_orders` subscriptions omit the `market_tickers` list.
               default: false
             update_interval_ms:
               type: integer
@@ -1278,6 +1375,12 @@ components:
               description: Margin order update reason. Present only when the delta comes from the authenticated user's order and a reason applies.
             client_order_id:
               type: string
+            ts:
+              type: string
+              x-rust-type: common::types::Timestamp
+              x-rust-serialize-with: crate::wire::serialize_optional_order_time
+              description: Order book update time (RFC3339, microsecond precision).
+              format: date-time
             ts_ms:
               type: integer
               format: int64
@@ -1416,10 +1519,10 @@ components:
               enum: ["activated", "deactivated"]
             is_deactivated:
               type: boolean
-              description: Whether trading on the market is paused, because it is halted, outside its trading hours, waiting for its first open or past its close time.
+              description: Whether trading on the market is paused, because it is halted, outside its trading hours, waiting for its first open, in a pre-open session, or past its close time.
             is_pre_open:
               type: boolean
-              description: Whether the market is in a pre-open session while it is halted, outside its trading hours or waiting for its first open, when non-crossing limit orders that can rest, with or without an expiration, can be placed, amended and canceled but nothing executes. `is_deactivated` is true throughout. False once the market's close time has passed.
+              description: Whether the market is in a pre-open session. During the session, non-crossing limit orders that can rest, with or without an expiration, can be placed, amended, and canceled but nothing executes. The session continues if trading hours open before it ends. `is_deactivated` is true throughout. False once the market's close time has passed.
             pre_open:
               $ref: '#/components/schemas/marginMarketPreOpen'
         sending_ts_ms:
@@ -1450,7 +1553,7 @@ components:
           $ref: '#/components/schemas/subscriptionId'
         msg:
           type: object
-          required: ["market_ticker", "price", "bid", "ask", "bid_size_fp", "ask_size_fp", "last_trade_size_fp", "volume", "volume_notional_value_dollars", "volume_24h", "volume_24h_notional_value_dollars", "open_interest", "open_interest_notional_value_dollars", "ts_ms"]
+          required: ["market_ticker", "price", "bid", "ask", "bid_size_fp", "ask_size_fp", "last_trade_size_fp", "volume", "volume_notional_value_dollars", "volume_24h", "volume_24h_notional_value_dollars", "open_interest", "open_interest_notional_value_dollars", "ts_ms", "time"]
           properties:
             market_ticker:
               $ref: '#/components/schemas/marketTicker'
@@ -1526,6 +1629,10 @@ components:
               type: integer
               format: int64
               description: Unix timestamp in milliseconds.
+            time:
+              type: string
+              description: Market summary time (RFC3339, microsecond precision).
+              format: date-time
         sending_ts_ms:
           $ref: '#/components/schemas/sendingTimestampMs'
 
@@ -1562,6 +1669,74 @@ components:
             is_block_trade:
               type: boolean
               description: True if the trade was matched off book as a block trade
+            ts_ms:
+              type: integer
+              format: int64
+              description: Unix timestamp in milliseconds.
+        sending_ts_ms:
+          $ref: '#/components/schemas/sendingTimestampMs'
+
+    marginIndicativeOpeningPricePayload:
+      type: object
+      required: ["type", "sid", "seq", "msg"]
+      properties:
+        type:
+          type: string
+          const: "indicative_opening_price"
+        sid:
+          $ref: '#/components/schemas/subscriptionId'
+        seq:
+          $ref: '#/components/schemas/sequenceNumber'
+        msg:
+          type: object
+          required: ["market_ticker", "count", "ts_ms"]
+          properties:
+            market_ticker:
+              $ref: '#/components/schemas/marketTicker'
+            indicative_opening_price:
+              type: string
+              description: Price in US dollars at which the resting orders would trade. Omitted when there is none.
+              x-rust-type: common::types::Price
+              x-rust-serialize-with: ws::dto::serde_money::serialize_option_price_dollars
+            count:
+              type: string
+              description: Quantity that would trade at that price. "0.00" when there is no indicative opening price.
+              x-rust-type: common::types::Amount
+              x-rust-serialize-with: ws::dto::serde_money::serialize_amount_fixed_point_count
+            ts_ms:
+              type: integer
+              format: int64
+              description: Unix timestamp in milliseconds.
+        sending_ts_ms:
+          $ref: '#/components/schemas/sendingTimestampMs'
+
+    marginAuctionPayload:
+      type: object
+      required: ["type", "sid", "seq", "msg"]
+      properties:
+        type:
+          type: string
+          const: "auction"
+        sid:
+          $ref: '#/components/schemas/subscriptionId'
+        seq:
+          $ref: '#/components/schemas/sequenceNumber'
+        msg:
+          type: object
+          required: ["market_ticker", "price", "count", "ts_ms"]
+          properties:
+            market_ticker:
+              $ref: '#/components/schemas/marketTicker'
+            price:
+              type: string
+              description: Price in US dollars at which every order filled by the auction traded.
+              x-rust-type: common::types::Price
+              x-rust-serialize-with: ws::dto::serde_money::serialize_price_dollars
+            count:
+              type: string
+              description: Total quantity traded in the auction.
+              x-rust-type: common::types::Amount
+              x-rust-serialize-with: ws::dto::serde_money::serialize_amount_fixed_point_count
             ts_ms:
               type: integer
               format: int64
@@ -1641,7 +1816,7 @@ components:
           $ref: '#/components/schemas/subscriptionId'
         msg:
           type: object
-          required: ["order_id", "user_id", "client_order_id", "ticker", "side", "price", "fill_count", "remaining_count", "created_ts_ms", "order_source"]
+          required: ["order_id", "user_id", "client_order_id", "ticker", "side", "price", "fill_count", "remaining_count", "created_time", "created_ts_ms", "order_source"]
           properties:
             order_id:
               type: string
@@ -1672,6 +1847,24 @@ components:
             order_group_id:
               type: string
               description: Order group identifier, if the order belongs to an order group
+            created_time:
+              type: [string, "null"]
+              x-rust-type: common::types::Timestamp
+              x-rust-serialize-with: crate::wire::serialize_optional_order_time
+              description: Order creation time (RFC3339, microsecond precision).
+              format: date-time
+            last_update_time:
+              type: string
+              x-rust-type: common::types::Timestamp
+              x-rust-serialize-with: crate::wire::serialize_optional_order_time
+              description: Last update time (RFC3339, microsecond precision).
+              format: date-time
+            expiration_time:
+              type: string
+              x-rust-type: common::types::Timestamp
+              x-rust-serialize-with: crate::wire::serialize_optional_order_time
+              description: Order expiration time (RFC3339, microsecond precision).
+              format: date-time
             expiration_ts_ms:
               type: integer
               format: int64
@@ -1750,14 +1943,16 @@ components:
           $ref: '#/components/schemas/sequenceNumber'
         msg:
           type: object
-          required: ["ts_ms"]
+          required: ["instrument_type", "ts_ms"]
           properties:
+            instrument_type:
+              $ref: '#/components/schemas/instrumentType'
             exchange_active:
               type: boolean
-              description: False while the exchange is paused and accepts no state changes. Present on exchange status messages.
+              description: False while the exchange for this instrument type is paused. Present on exchange status messages.
             trading_active:
               type: boolean
-              description: False while trading is paused exchange-wide; trading is open only while both this and `exchange_active` are true. Present on trading messages.
+              description: False while trading is paused for this instrument type. Present on trading messages.
             ts_ms:
               type: integer
               format: int64

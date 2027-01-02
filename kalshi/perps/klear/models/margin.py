@@ -19,9 +19,13 @@ exposes it as a separate optional :data:`DollarDecimal` attribute with the same
 ``*_fp`` name; the ``*_centicents`` integer attributes are unchanged.
 Fixed-point **count** strings appear on
 :attr:`SettlementDetail.position_quantity_fp`,
-:attr:`FundingPaymentDetail.position_quantity_fp`, and
+:attr:`FundingPaymentDetail.position_quantity_fp`,
 :attr:`CorporateActionPaymentDetail.position_quantity_fp` /
-:attr:`CorporateActionPaymentDetail.post_position_quantity_fp`. The fixed-point
+:attr:`CorporateActionPaymentDetail.post_position_quantity_fp`, and the
+native-unit collateral quantities on
+:class:`SettlementCollateralBalance` /
+:class:`SettlementCollateralBalanceDelta` (6 decimal places, before
+valuation or haircuts, including USD). The fixed-point
 **dollar-string** fields that were never centicents are
 :attr:`WithdrawSettlementBalanceRequest.amount`,
 :attr:`GetSettlementBalanceWithdrawalResponse.amount`, and
@@ -102,14 +106,19 @@ MarginReportTypeLiteral = Literal[
 ]
 """Spec ``MarginReport.report_type`` — the kind of margin report."""
 
+# Spec ``GuarantyFundPoolBalance.instrument_type`` enum.
+GuarantyFundInstrumentTypeLiteral = Literal["future", "swap"]
+"""Spec ``GuarantyFundPoolBalance.instrument_type`` — futures vs swaps pool."""
+
 # Spec ``GetSettlementBalanceWithdrawalResponse.status`` enum.
 WithdrawalStatusLiteral = Literal["pending", "processing", "processed", "failed"]
+"""Spec withdrawal ``status`` — lifecycle of an async settlement-balance withdrawal."""
 
 # Spec ``AssetClass`` enum. Named alias mirrors the other *Literal aliases;
 # shared by ObligationEntry.asset_class, corporate-action payments, and the
 # settlement / funding estimates keyed by asset class.
-AssetClassLiteral = Literal["Crypto", "Equities", "Metals", "Indices", "Energy"]
-"""Spec withdrawal ``status`` — lifecycle of an async settlement-balance withdrawal."""
+AssetClassLiteral = Literal["Crypto", "Equities", "Metals", "Indices", "Energy", "FX"]
+"""Spec ``AssetClass`` — Crypto, Equities, Metals, Indices, Energy, FX."""
 
 
 class MarginReport(BaseModel):
@@ -443,17 +452,68 @@ class AssetClassSettlementEstimate(BaseModel):
     model_config = {"extra": "allow"}
 
 
+class SettlementCollateralBalance(BaseModel):
+    """One instrument's collateral in native units.
+
+    Value type of spec ``SettlementCollateralBalances`` (map keyed by
+    instrument ID). Quantities are native units with 6 decimal places,
+    before valuation or haircuts, including USD. The USD entry includes
+    the cash of its own pool (futures or swaps) shown in the parent
+    top-level fields; count it only once.
+    Instruments with zero available and locked balances are omitted.
+    """
+
+    balance_available_fp: FixedPointCount
+    locked_balance_fp: FixedPointCount
+
+    model_config = {"extra": "allow"}
+
+
+class SettlementCollateralBalanceDelta(BaseModel):
+    """One instrument's collateral change in native units.
+
+    Value type of spec ``collateral_balance_deltas`` (map keyed by
+    instrument ID). Quantities are native units with 6 decimal places.
+    For USD entries the USD deltas match the parent top-level
+    cash deltas; count them only once. Non-USD entries have zero
+    top-level cash deltas.
+    """
+
+    balance_delta_fp: FixedPointCount
+    locked_balance_delta_fp: FixedPointCount
+
+    model_config = {"extra": "allow"}
+
+
 class GetSettlementEstimateByAssetClassResponse(BaseModel):
     """Spec ``GetSettlementEstimateByAssetClassResponse`` — estimates keyed by asset class.
 
     ``estimates`` is the spec ``additionalProperties`` map (asset class →
     :class:`AssetClassSettlementEstimate`). Backs
     ``GET /margin/settlement_estimate_by_asset_class``.
+
+    ``settlement_balance_*`` is the futures settlement buffer;
+    ``swaps_settlement_balance_*`` is the swaps buffer. Spec marks the
+    swaps fields and ``collateral_balances`` required; kept optional
+    (None when absent) so older payloads still parse. See
+    PERPS_EXCLUSIONS. An empty collateral map is preserved as ``{}``,
+    distinct from ``None``.
     """
 
     estimates: dict[str, AssetClassSettlementEstimate]
     settlement_balance_centicents: int
     settlement_balance_fp: DollarDecimal | None = None
+    # Spec marks swaps_settlement_balance_* required. Kept optional so
+    # payloads from before the fields still validate. See PERPS_EXCLUSIONS.
+    swaps_settlement_balance_centicents: int | None = None
+    swaps_settlement_balance_fp: DollarDecimal | None = None
+    # Spec marks collateral_balances required. Kept optional so older
+    # payloads still validate. Empty maps are preserved as empty maps.
+    collateral_balances: dict[str, SettlementCollateralBalance] | None = None
+    # Spec marks swaps_collateral_balances required. Kept optional so older
+    # payloads still validate. Empty maps are preserved as empty maps.
+    # See PERPS_EXCLUSIONS.
+    swaps_collateral_balances: dict[str, SettlementCollateralBalance] | None = None
 
     model_config = {"extra": "allow", "populate_by_name": True}
 
@@ -461,14 +521,50 @@ class GetSettlementEstimateByAssetClassResponse(BaseModel):
 class GetSettlementBalanceResponse(BaseModel):
     """Spec ``GetSettlementBalanceResponse`` — settlement-buffer balance.
 
-    ``locked_balance_centicents`` is optional (locked e.g. by pending withdrawals).
+    ``balance_available_*`` / ``locked_balance_*`` are the futures pool;
+    ``swaps_balance_available_*`` / ``swaps_locked_balance_*`` are the
+    swaps pool. Spec marks the swaps fields, ``locked_balance_*``, and
+    ``collateral_balances`` required; kept optional (None when absent)
+    so older payloads still parse. See PERPS_EXCLUSIONS. An empty
+    collateral map is preserved as ``{}``, distinct from ``None``.
     """
 
     user_id: str
     balance_available_centicents: int
     balance_available_fp: DollarDecimal | None = None
+    # Spec now marks locked_balance_* required. Kept optional as before
+    # so older payloads still validate. See PERPS_EXCLUSIONS.
     locked_balance_centicents: int | None = None
     locked_balance_fp: DollarDecimal | None = None
+    # Spec marks swaps_* required. Kept optional so payloads from before
+    # the fields still validate. See PERPS_EXCLUSIONS.
+    swaps_balance_available_centicents: int | None = None
+    swaps_balance_available_fp: DollarDecimal | None = None
+    swaps_locked_balance_centicents: int | None = None
+    swaps_locked_balance_fp: DollarDecimal | None = None
+    # Spec marks collateral_balances required. Kept optional so older
+    # payloads still validate. Empty maps are preserved as empty maps.
+    collateral_balances: dict[str, SettlementCollateralBalance] | None = None
+    # Spec marks swaps_collateral_balances required. Kept optional so older
+    # payloads still validate. Empty maps are preserved as empty maps.
+    # See PERPS_EXCLUSIONS.
+    swaps_collateral_balances: dict[str, SettlementCollateralBalance] | None = None
+
+    model_config = {"extra": "allow", "populate_by_name": True}
+
+
+class GuarantyFundPoolBalance(BaseModel):
+    """Spec ``GuarantyFundPoolBalance`` — contribution held in one pool.
+
+    ``updated_ts`` is required and nullable: ``null`` for a pool you have
+    not funded.
+    """
+
+    instrument_type: GuarantyFundInstrumentTypeLiteral
+    amount_centicents: int
+    # Spec marks updated_ts required + nullable: true. Null for a pool
+    # you have not funded.
+    updated_ts: AwareDatetime | None
 
     model_config = {"extra": "allow", "populate_by_name": True}
 
@@ -477,11 +573,16 @@ class GetGuarantyFundBalanceResponse(BaseModel):
     """Spec ``GetGuarantyFundBalanceResponse`` — guaranty-fund contribution balance.
 
     ``amount_centicents`` is zero when no contribution has been made yet.
+    Spec marks ``pools`` required; kept optional (None when absent) so
+    older payloads still parse. See PERPS_EXCLUSIONS.
     """
 
     user_id: str
     amount_centicents: int
     updated_ts: AwareDatetime
+    # Spec marks pools required. Kept optional so payloads from before
+    # the field still validate. See PERPS_EXCLUSIONS.
+    pools: list[GuarantyFundPoolBalance] | None = None
 
     model_config = {"extra": "allow"}
 
@@ -529,8 +630,19 @@ class GetSettlementBalanceWithdrawalResponse(BaseModel):
 
 
 class SettlementBalanceHistoryEntry(BaseModel):
-    """Spec ``SettlementBalanceHistoryEntry`` — one settlement-balance change."""
+    """Spec ``SettlementBalanceHistoryEntry`` — one settlement-balance change.
 
+    ``instrument_type`` is the settlement-balance pool this entry affected
+    (``"future"`` or ``"swap"``). Spec-required; kept optional (None when
+    absent) so older payloads still parse. See PERPS_EXCLUSIONS.
+    ``collateral_balance_deltas`` is spec-required; kept optional so
+    older payloads still parse. Swaps return an empty map, which is
+    preserved as ``{}``, distinct from ``None``.
+    """
+
+    # Spec marks instrument_type required. Kept optional so payloads from
+    # before the field still validate. See PERPS_EXCLUSIONS.
+    instrument_type: GuarantyFundInstrumentTypeLiteral | None = None
     balance_delta_centicents: int
 
     balance_delta_fp: DollarDecimal | None = None
@@ -539,6 +651,13 @@ class SettlementBalanceHistoryEntry(BaseModel):
     reason: str
     business_transaction_id: str
     created_ts: AwareDatetime
+    # Spec marks collateral_balance_deltas required. Kept optional so
+    # older payloads still validate. Empty maps (swaps) are preserved.
+    collateral_balance_deltas: dict[str, SettlementCollateralBalanceDelta] | None = None
+    # Spec marks swaps_collateral_balance_deltas required. Kept optional so
+    # older payloads still validate. Futures return an empty map, preserved
+    # as {} distinct from None. See PERPS_EXCLUSIONS.
+    swaps_collateral_balance_deltas: dict[str, SettlementCollateralBalanceDelta] | None = None
 
     model_config = {"extra": "allow", "populate_by_name": True}
 

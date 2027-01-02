@@ -12,8 +12,9 @@ Exposes both the **generic** command surface — ``subscribe(channel, params)``,
 helpers, with the dispatcher's ``MESSAGE_MODELS`` and the orderbook-apply seam
 fully wired.
 
-Timestamp convention: the recv path never coerces timestamps; the channel
-payloads carry epoch-ms ``int`` ``*_ms`` fields that flow through as-is.
+Timestamp convention: the recv path never coerces timestamps. Channel
+payloads carry epoch-ms ``int`` ``*_ms`` fields and optional RFC3339
+siblings; both flow through as-is.
 """
 
 from __future__ import annotations
@@ -42,6 +43,10 @@ from kalshi.perps.ws.backpressure import OverflowStrategy
 from kalshi.perps.ws.channels import PerpsSubscriptionManager
 from kalshi.perps.ws.connection import ConnectionState, PerpsConnectionManager
 from kalshi.perps.ws.dispatch import PerpsMessageDispatcher
+from kalshi.perps.ws.models.auction import (
+    MarginAuctionMessage,
+    MarginIndicativeOpeningPriceMessage,
+)
 from kalshi.perps.ws.models.control import PerpsErrorResponse, SubscriptionEntry
 from kalshi.perps.ws.models.exchange_status import MarginExchangeStatusMessage
 from kalshi.perps.ws.models.fill import MarginFillMessage
@@ -601,8 +606,8 @@ class PerpsWebSocket:
     # ``corporate_actions`` is on :class:`PerpsChannel` and is subscribed
     # via the generic :meth:`subscribe`. ``market_lifecycle_v2`` is a perps
     # channel (activation / deactivation of every margin market; ticker
-    # filters are not supported). ``exchange_status`` is exchange-wide
-    # pause/resume (no ticker filters).
+    # filters are not supported). ``exchange_status`` is pause/resume
+    # per instrument type (no ticker filters).
     #
     # ``builtins.list[str]`` is used for ``tickers`` params: the surrounding
     # API has a ``list_subscriptions`` method, so the ``list`` builtin is
@@ -623,6 +628,10 @@ class PerpsWebSocket:
         ``orderbook_snapshot`` before incremental ``orderbook_delta`` frames.
         Sequenced + gap-sensitive: overflow is ``ERROR`` (a drop here would
         desync the local book rather than just lose a coalesced sample).
+
+        In conflated (batched) mode, ``msg.ts`` and ``msg.ts_ms`` give the time
+        of the latest change included in each delta and can decrease between
+        deltas. Follow ``seq`` for delivery order.
 
         Note: ``MarginOrderbookSnapshotMessage.msg.bid`` / ``.ask`` become live
         dicts owned by the :class:`PerpsOrderbookManager` after dispatch — they
@@ -671,6 +680,28 @@ class PerpsWebSocket:
             params["market_tickers"] = tickers
         return await self._do_subscribe(
             "trade", params=params,
+            overflow=OverflowStrategy.DROP_OLDEST, maxsize=maxsize,
+        )
+
+    async def subscribe_auction(
+        self,
+        *,
+        tickers: builtins.list[str] | None = None,
+        maxsize: int = 1000,
+    ) -> AsyncIterator[MarginIndicativeOpeningPriceMessage | MarginAuctionMessage]:
+        """Subscribe to ``auction`` (indicative opening price and auction result).
+
+        Yields :class:`MarginIndicativeOpeningPriceMessage` while resting
+        orders would cross in pre-open, and :class:`MarginAuctionMessage`
+        once when the opening auction trades. Auction trades are not sent
+        on ``trade``. Not sequence-gap tracked, so overflow is
+        ``DROP_OLDEST``.
+        """
+        params: dict[str, Any] = {}
+        if tickers:
+            params["market_tickers"] = tickers
+        return await self._do_subscribe(
+            "auction", params=params,
             overflow=OverflowStrategy.DROP_OLDEST, maxsize=maxsize,
         )
 
@@ -744,11 +775,14 @@ class PerpsWebSocket:
         *,
         maxsize: int = 1000,
     ) -> AsyncIterator[MarginExchangeStatusMessage]:
-        """Subscribe to ``exchange_status`` (exchange-wide pause/resume).
+        """Subscribe to ``exchange_status`` (pause/resume per instrument type).
 
         Trading messages carry ``trading_active``. Exchange status messages
-        carry ``exchange_active``. Trading is open exchange-wide only while
-        both are true. Per-market halts ride ``market_lifecycle_v2``. Ticker
+        carry ``exchange_active``. Track both separately by
+        ``msg.instrument_type`` (``"future"`` or ``"swap"``). Trading is open
+        for an instrument type only while both are true for that type.
+        Older messages without ``instrument_type`` parse with ``None``.
+        Per-market halts ride ``market_lifecycle_v2``. Ticker
         filters are not supported. Not sequence-gap tracked, so overflow is
         ``DROP_OLDEST``.
         """

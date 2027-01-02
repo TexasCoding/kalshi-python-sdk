@@ -789,7 +789,10 @@ WS_CONTRACT_MAP: list[ContractEntry] = [
     ContractEntry(
         sdk_model="kalshi.ws.models.ticker.TickerPayload",
         spec_schema="tickerPayload",
-        notes="Spec has price_dollars and time fields not in SDK (expected additive drift)",
+        notes=(
+            "price_dollars is aliased to price. time is spec-required RFC3339; "
+            "kept optional so older frames still parse (see EXCLUSIONS)."
+        ),
     ),
     ContractEntry(
         sdk_model="kalshi.ws.models.cfbenchmarks.CFBenchmarksValuePayload",
@@ -1326,6 +1329,10 @@ PERPS_SCM_CONTRACT_MAP: list[ContractEntry] = [
     ContractEntry(
         sdk_model="kalshi.perps.klear.models.margin.GetGuarantyFundBalanceResponse",
         spec_schema="GetGuarantyFundBalanceResponse",
+    ),
+    ContractEntry(
+        sdk_model="kalshi.perps.klear.models.margin.GuarantyFundPoolBalance",
+        spec_schema="GuarantyFundPoolBalance",
     ),
     ContractEntry(
         sdk_model="kalshi.perps.klear.models.margin.WithdrawSettlementBalanceResponse",

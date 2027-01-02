@@ -16,6 +16,7 @@ accepted by the model) rather than no-extra-kwargs (these models are
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -23,6 +24,12 @@ from typing import Any
 import pytest
 from pydantic import BaseModel, ValidationError
 
+from kalshi.perps.ws.models.auction import (
+    MarginAuctionMessage,
+    MarginAuctionPayload,
+    MarginIndicativeOpeningPriceMessage,
+    MarginIndicativeOpeningPricePayload,
+)
 from kalshi.perps.ws.models.exchange_status import (
     MarginExchangeStatusMessage,
     MarginExchangeStatusPayload,
@@ -77,6 +84,11 @@ _PAYLOAD_MODELS: dict[str, tuple[type[BaseModel], type[BaseModel]]] = {
     ),
     "marginTickerPayload": (MarginTickerMessage, MarginTickerPayload),
     "marginTradePayload": (MarginTradeMessage, MarginTradePayload),
+    "marginIndicativeOpeningPricePayload": (
+        MarginIndicativeOpeningPriceMessage,
+        MarginIndicativeOpeningPricePayload,
+    ),
+    "marginAuctionPayload": (MarginAuctionMessage, MarginAuctionPayload),
     "marginFillPayload": (MarginFillMessage, MarginFillPayload),
     "marginMarketLifecycleV2Payload": (
         MarginMarketLifecycleV2Message,
@@ -151,6 +163,8 @@ class TestPayloadDriftGuard:
             "marginOrderbookDeltaPayload",
             "orderGroupUpdatesPayload",
             "marginTradePayload",
+            "marginIndicativeOpeningPricePayload",
+            "marginAuctionPayload",
             "marginMarketLifecycleV2Payload",
             "marginExchangeStatusPayload",
         ):
@@ -384,6 +398,60 @@ class TestOrderbookDelta:
         with pytest.raises(ValidationError):
             MarginOrderbookDeltaMessage.model_validate(frame)
 
+    def test_delta_ts_microseconds_roundtrip(self) -> None:
+        frame = {
+            "type": "orderbook_delta",
+            "sid": 1,
+            "seq": 2,
+            "msg": {
+                "market_ticker": "BTC-PERP",
+                "price": "100.5000",
+                "delta": "-3.00",
+                "side": "bid",
+                "ts": "2022-11-22T20:44:01.102456Z",
+                "ts_ms": 1669149841102,
+            },
+        }
+        msg = MarginOrderbookDeltaMessage.model_validate(frame)
+        assert msg.msg.ts == datetime(2022, 11, 22, 20, 44, 1, 102456, tzinfo=UTC)
+        assert msg.msg.ts.microsecond == 102456
+        assert msg.msg.ts_ms == 1669149841102
+        dumped = msg.msg.model_dump(mode="json")
+        assert dumped["ts"] is not None
+        assert "102456" in dumped["ts"]
+        again = MarginOrderbookDeltaPayload.model_validate(
+            {**frame["msg"], "ts": dumped["ts"]}
+        )
+        assert again.ts == msg.msg.ts
+
+    def test_delta_legacy_without_ts(self) -> None:
+        payload = MarginOrderbookDeltaPayload.model_validate(
+            {
+                "market_ticker": "BTC-PERP",
+                "price": "100.5000",
+                "delta": "-3.00",
+                "side": "bid",
+                "ts_ms": 1669149841102,
+            }
+        )
+        assert payload.ts is None
+        assert payload.ts_ms == 1669149841102
+
+    @pytest.mark.parametrize(
+        "invalid", ["not-a-timestamp", "2022-11-22T20:44:01", "", ["2022-11-22T20:44:01Z"]]
+    )
+    def test_delta_invalid_ts_raises(self, invalid: Any) -> None:
+        with pytest.raises(ValidationError):
+            MarginOrderbookDeltaPayload.model_validate(
+                {
+                    "market_ticker": "BTC-PERP",
+                    "price": "100.5000",
+                    "delta": "-3.00",
+                    "side": "bid",
+                    "ts": invalid,
+                }
+            )
+
 
 class TestTicker:
     def _full_frame(self) -> dict[str, Any]:
@@ -476,6 +544,33 @@ class TestTicker:
         with pytest.raises(ValidationError):
             MarginTickerMessage.model_validate(frame)
 
+    def test_ticker_time_microseconds_roundtrip(self) -> None:
+        frame = self._full_frame()
+        frame["msg"]["time"] = "2022-11-22T20:44:01.102456Z"
+        msg = MarginTickerMessage.model_validate(frame)
+        assert msg.msg.time == datetime(2022, 11, 22, 20, 44, 1, 102456, tzinfo=UTC)
+        assert msg.msg.time.microsecond == 102456
+        assert msg.msg.ts_ms == 1700000000000
+        dumped = msg.msg.model_dump(mode="json")
+        assert dumped["time"] is not None
+        assert "102456" in dumped["time"]
+        again = MarginTickerPayload.model_validate({**frame["msg"], "time": dumped["time"]})
+        assert again.time == msg.msg.time
+
+    def test_ticker_legacy_without_time(self) -> None:
+        msg = MarginTickerMessage.model_validate(self._full_frame())
+        assert msg.msg.time is None
+        assert msg.msg.ts_ms == 1700000000000
+
+    @pytest.mark.parametrize(
+        "invalid", ["not-a-timestamp", "2022-11-22T20:44:01", "", ["2022-11-22T20:44:01Z"]]
+    )
+    def test_ticker_invalid_time_raises(self, invalid: Any) -> None:
+        frame = self._full_frame()
+        frame["msg"]["time"] = invalid
+        with pytest.raises(ValidationError):
+            MarginTickerMessage.model_validate(frame)
+
     def test_funding_rate_no_float_drift(self) -> None:
         # 0.65 as a JSON number must not commit to binary float at parse time.
         fr = FundingRate.model_validate(
@@ -534,6 +629,96 @@ class TestTrade:
         }
         with pytest.raises(ValidationError):
             MarginTradeMessage.model_validate(frame)
+
+
+class TestAuction:
+    def test_parses_spec_crossed_example(self) -> None:
+        spec = _load_spec()
+        example = spec["components"]["messages"]["indicativeOpeningPrice"]["examples"][
+            0
+        ]["payload"]
+        msg = MarginIndicativeOpeningPriceMessage.model_validate(example)
+        assert msg.type == "indicative_opening_price"
+        assert msg.sid == 14
+        assert msg.seq == 2
+        assert msg.sending_ts_ms == 1792000860150
+        assert msg.msg.market_ticker == "KXNVDAPERP"
+        assert msg.msg.indicative_opening_price == Decimal("101.0000")
+        assert isinstance(msg.msg.indicative_opening_price, Decimal)
+        assert msg.msg.count == Decimal("10.00")
+        assert isinstance(msg.msg.count, Decimal)
+        assert msg.msg.ts_ms == 1792000860123
+
+    def test_parses_spec_withdrawn_example(self) -> None:
+        spec = _load_spec()
+        example = spec["components"]["messages"]["indicativeOpeningPrice"]["examples"][
+            1
+        ]["payload"]
+        msg = MarginIndicativeOpeningPriceMessage.model_validate(example)
+        assert msg.msg.indicative_opening_price is None
+        assert msg.msg.count == Decimal("0.00")
+        assert msg.msg.market_ticker == "KXNVDAPERP"
+        assert msg.sending_ts_ms == 1792000880150
+
+    def test_indicative_opening_price_missing_count_raises(self) -> None:
+        with pytest.raises(ValidationError):
+            MarginIndicativeOpeningPriceMessage.model_validate(
+                {
+                    "type": "indicative_opening_price",
+                    "sid": 14,
+                    "seq": 2,
+                    "msg": {
+                        "market_ticker": "KXNVDAPERP",
+                        "indicative_opening_price": "101.0000",
+                        "ts_ms": 1792000860123,
+                    },
+                }
+            )
+
+    def test_parses_spec_auction_example(self) -> None:
+        spec = _load_spec()
+        example = spec["components"]["messages"]["auction"]["examples"][0]["payload"]
+        msg = MarginAuctionMessage.model_validate(example)
+        assert msg.type == "auction"
+        assert msg.sid == 14
+        assert msg.seq == 3
+        assert msg.sending_ts_ms == 1792000900150
+        assert msg.msg.market_ticker == "KXNVDAPERP"
+        assert msg.msg.price == Decimal("101.0000")
+        assert isinstance(msg.msg.price, Decimal)
+        assert msg.msg.count == Decimal("10.00")
+        assert msg.msg.ts_ms == 1792000900123
+
+    def test_auction_missing_price_raises(self) -> None:
+        with pytest.raises(ValidationError):
+            MarginAuctionMessage.model_validate(
+                {
+                    "type": "auction",
+                    "sid": 14,
+                    "seq": 3,
+                    "msg": {
+                        "market_ticker": "KXNVDAPERP",
+                        "count": "10.00",
+                        "ts_ms": 1792000900123,
+                    },
+                }
+            )
+
+    def test_auction_omitted_seq_and_sending_ts(self) -> None:
+        msg = MarginAuctionMessage.model_validate(
+            {
+                "type": "auction",
+                "sid": 14,
+                "msg": {
+                    "market_ticker": "KXNVDAPERP",
+                    "price": "101.0000",
+                    "count": "10.00",
+                    "ts_ms": 1792000900123,
+                },
+            }
+        )
+        assert msg.seq is None
+        assert msg.sending_ts_ms is None
 
 
 class TestFill:
@@ -636,6 +821,9 @@ class TestUserOrders:
         assert msg.msg.ticker == "BTC-PERP"
         assert msg.msg.expiration_ts_ms is None
         assert msg.msg.last_updated_ts_ms is None
+        assert msg.msg.created_time is None
+        assert msg.msg.last_update_time is None
+        assert msg.msg.expiration_time is None
 
     def test_missing_created_ts_ms_raises(self) -> None:
         frame = self._frame()
@@ -662,6 +850,64 @@ class TestUserOrders:
             parsed = MarginUserOrderMessage.model_validate(frame)
             assert parsed.msg.subaccount_type == value
         frame["msg"]["subaccount_type"] = "nope"
+        with pytest.raises(ValidationError):
+            MarginUserOrderMessage.model_validate(frame)
+
+    def test_rfc3339_microseconds_roundtrip(self) -> None:
+        frame = self._frame()
+        frame["msg"]["created_time"] = "2022-11-22T20:44:01.102456Z"
+        frame["msg"]["last_update_time"] = "2022-11-22T20:44:01.102456Z"
+        frame["msg"]["expiration_time"] = "2022-11-22T21:44:01.102456Z"
+        frame["msg"]["last_updated_ts_ms"] = 1669149841102
+        frame["msg"]["expiration_ts_ms"] = 1669153441102
+        msg = MarginUserOrderMessage.model_validate(frame)
+        expected = datetime(2022, 11, 22, 20, 44, 1, 102456, tzinfo=UTC)
+        assert msg.msg.created_time == expected
+        assert msg.msg.last_update_time == expected
+        assert msg.msg.created_time.microsecond == 102456
+        assert msg.msg.expiration_time == datetime(
+            2022, 11, 22, 21, 44, 1, 102456, tzinfo=UTC
+        )
+        assert msg.msg.created_ts_ms == 1700000000000
+        assert msg.msg.last_updated_ts_ms == 1669149841102
+        assert msg.msg.expiration_ts_ms == 1669153441102
+        dumped = msg.msg.model_dump(mode="json")
+        for field in ("created_time", "last_update_time", "expiration_time"):
+            assert dumped[field] is not None
+            assert "102456" in dumped[field]
+        again = MarginUserOrderPayload.model_validate(
+            {**frame["msg"], "created_time": dumped["created_time"]}
+        )
+        assert again.created_time == msg.msg.created_time
+
+    def test_legacy_without_rfc3339_fields(self) -> None:
+        payload = MarginUserOrderPayload.model_validate(self._frame()["msg"])
+        assert payload.created_time is None
+        assert payload.last_update_time is None
+        assert payload.expiration_time is None
+        assert payload.created_ts_ms == 1700000000000
+
+    def test_explicit_null_created_time(self) -> None:
+        frame = self._frame()
+        frame["msg"]["created_time"] = None
+        msg = MarginUserOrderMessage.model_validate(frame)
+        assert msg.msg.created_time is None
+        assert msg.msg.created_ts_ms == 1700000000000
+        dumped = msg.msg.model_dump(mode="json")
+        assert dumped["created_time"] is None
+
+    @pytest.mark.parametrize(
+        "field,invalid",
+        [
+            ("created_time", "not-a-timestamp"),
+            ("created_time", "2022-11-22T20:44:01"),
+            ("last_update_time", "not-a-timestamp"),
+            ("expiration_time", ""),
+        ],
+    )
+    def test_invalid_rfc3339_raises(self, field: str, invalid: Any) -> None:
+        frame = self._frame()
+        frame["msg"][field] = invalid
         with pytest.raises(ValidationError):
             MarginUserOrderMessage.model_validate(frame)
 
@@ -880,6 +1126,47 @@ class TestExchangeStatus:
         assert msg.msg.trading_active is None
         assert msg.sending_ts_ms is None
 
+    def test_parses_status_per_instrument_type(self) -> None:
+        spec = _load_spec()
+        example = spec["components"]["messages"]["exchangeStatus"]["examples"][0][
+            "payload"
+        ]
+        future = MarginExchangeStatusMessage.model_validate(example)
+        swap = MarginExchangeStatusMessage.model_validate(
+            {
+                "type": "exchange_status",
+                "sid": 3,
+                "seq": 2,
+                "msg": {
+                    "instrument_type": "swap",
+                    "exchange_active": True,
+                    "ts_ms": 1733047200001,
+                },
+            }
+        )
+        assert future.msg.instrument_type == "future"
+        assert future.msg.trading_active is False
+        assert swap.msg.instrument_type == "swap"
+        assert swap.msg.exchange_active is True
+        assert swap.msg.trading_active is None
+        assert swap.model_dump()["msg"]["instrument_type"] == "swap"
+
+    @pytest.mark.parametrize("invalid", ["perpetual", "", 1, ["swap"]])
+    def test_invalid_instrument_type_raises(self, invalid: Any) -> None:
+        with pytest.raises(ValidationError):
+            MarginExchangeStatusPayload.model_validate(
+                {"instrument_type": invalid, "trading_active": True, "ts_ms": 1}
+            )
+
+    @pytest.mark.parametrize("extra", [{}, {"instrument_type": None}])
+    def test_legacy_status_without_instrument_type(self, extra: dict[str, Any]) -> None:
+        payload = MarginExchangeStatusPayload.model_validate(
+            {"trading_active": False, "ts_ms": 1733047200000} | extra
+        )
+        assert payload.instrument_type is None
+        assert payload.trading_active is False
+        assert not payload.model_extra
+
     def test_missing_ts_ms_raises(self) -> None:
         with pytest.raises(ValidationError):
             MarginExchangeStatusMessage.model_validate(
@@ -901,6 +1188,8 @@ class TestDispatcherRegistration:
             "orderbook_delta": MarginOrderbookDeltaMessage,
             "ticker": MarginTickerMessage,
             "trade": MarginTradeMessage,
+            "indicative_opening_price": MarginIndicativeOpeningPriceMessage,
+            "auction": MarginAuctionMessage,
             "fill": MarginFillMessage,
             "user_order": MarginUserOrderMessage,
             "order_group_updates": OrderGroupUpdatesMessage,
@@ -917,6 +1206,7 @@ class TestSubscribeHelpers:
             "subscribe_orderbook_delta",
             "subscribe_ticker",
             "subscribe_trade",
+            "subscribe_auction",
             "subscribe_fill",
             "subscribe_user_orders",
             "subscribe_order_group",

@@ -418,6 +418,10 @@ class CreateRFQBatchChild(BaseModel):
     Optional ``contracts`` / ``target_cost`` size this child in place of
     the batch-level size. Provide at most one; the spec does not encode
     the exclusivity, so the SDK does not enforce it.
+
+    ``selected_markets`` is typically up to 7 distinct legs. The limit in
+    force can be lower and can change at any time; the SDK does not
+    enforce a maximum.
     """
 
     market_ticker: str | None = None
@@ -445,6 +449,11 @@ class CreateRFQBatchRequest(BaseModel):
     with ``serialization_alias``. Provide at most one of ``contracts``
     and ``target_cost``; the spec does not encode the exclusivity, so
     the SDK does not enforce it.
+
+    A batch has at least 2 child RFQs, and up to 120 drawn from at most
+    7 distinct legs. The limits in force can be lower and can change at
+    any time; a batch above them gets 400 ``invalid_parameters``. The SDK
+    does not enforce these local limits.
     """
 
     children: list[CreateRFQBatchChild]
@@ -523,7 +532,12 @@ class RFQBatchQuoteEntry(BaseModel):
 
 
 class CreateRFQBatchQuoteRequest(BaseModel):
-    """Body for POST /communications/rfq_batches/{rfq_batch_id}/quotes."""
+    """Body for POST /communications/rfq_batches/{rfq_batch_id}/quotes.
+
+    ``quotes`` is typically 2 to 120 entries (one per child). The limit
+    in force can be lower and can change at any time; a list above it
+    gets 400 ``invalid_parameters``. The SDK does not enforce a maximum.
+    """
 
     quotes: list[RFQBatchQuoteEntry]
     rest_remainder: bool
@@ -608,7 +622,12 @@ class RFQBatchAcceptLimit(BaseModel):
 
 
 class AcceptRFQBatchRequest(BaseModel):
-    """Body for PUT /communications/rfq_batches/{rfq_batch_id}/accept."""
+    """Body for PUT /communications/rfq_batches/{rfq_batch_id}/accept.
+
+    ``min_bids`` is typically 2 to 120 entries (one per child). The limit
+    in force can be lower and can change at any time; a list above it
+    gets 400 ``invalid_parameters``. The SDK does not enforce a maximum.
+    """
 
     accepted_side: Literal["yes", "no"]
     min_bids: list[RFQBatchAcceptLimit]

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import AliasChoices, BaseModel, Field
+from pydantic import AliasChoices, AwareDatetime, BaseModel, Field
 
 from kalshi.types import DollarDecimal, FixedPointCount, MultiplierDecimal
 
@@ -51,7 +51,9 @@ class MarginTickerPayload(BaseModel):
     aliased to short names; the ``volume``/``volume_24h``/``open_interest``
     fields are bare strings on the wire (no ``_fp`` suffix) but are fixed-point
     counts, so they are typed :data:`~kalshi.types.FixedPointCount` with no
-    alias. The mark-price + funding-rate fields are optional.
+    alias. The mark-price + funding-rate fields are optional. ``time`` is
+    RFC3339 with microsecond precision. Spec-required; kept optional so older
+    messages still parse. See PERPS_EXCLUSIONS.
     """
 
     market_ticker: str
@@ -102,6 +104,9 @@ class MarginTickerPayload(BaseModel):
     liquidation_mark_price: TickerPrice | None = None
     funding_rate: FundingRate | None = None
     ts_ms: int
+    # RFC3339 with microsecond precision. Spec-required; kept optional
+    # (None when absent) so older messages still parse. See PERPS_EXCLUSIONS.
+    time: AwareDatetime | None = None
     model_config = {"extra": "allow", "populate_by_name": True}
 
 

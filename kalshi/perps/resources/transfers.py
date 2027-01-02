@@ -3,8 +3,10 @@
 Three authenticated POST endpoints on the perps ``/portfolio/*`` host:
 
 - ``transfer_instance`` — ``POST /portfolio/intra_exchange_instance_transfer``
-  (move funds between your Predictions and Perps accounts; not available to
-  FCM members or self-clearing members).
+  (move funds between your Predictions and Perps accounts). Eligible
+  self-clearing members can transfer whole cents between Predictions shard 0
+  and their USD futures settlement balance, using the primary account on both
+  sides and an amount in centicents that is a multiple of 100.
 - ``create_subaccount`` — ``POST /portfolio/margin/subaccounts`` (no request
   body; returns the new subaccount number, HTTP 201). Max 63 subaccounts/user,
   numbered sequentially from 1.
@@ -21,6 +23,7 @@ from __future__ import annotations
 from typing import Any, overload
 from uuid import UUID
 
+from kalshi.perps.models.orders import InstrumentTypeLiteral
 from kalshi.perps.models.transfers import (
     ApplySubaccountTransferRequest,
     CreateSubaccountResponse,
@@ -32,6 +35,7 @@ from kalshi.resources._base import (
     AsyncResource,
     SyncResource,
     _check_request_exclusive,
+    _params,
 )
 
 # Shared module-level body builders (mirror the event-contract `_build_*_body`).
@@ -177,7 +181,10 @@ class TransfersResource(SyncResource):
     ) -> IntraExchangeInstanceTransferResponse:
         """Move funds between your Predictions and Perps accounts.
 
-        Not available to FCM members or self-clearing members.
+        Eligible self-clearing members can transfer whole cents between
+        Predictions shard 0 and their USD futures settlement balance.
+        Use the primary account on both sides and specify the amount in
+        centicents, in multiples of 100.
         ``source_subaccount`` / ``destination_subaccount`` are optional; only
         supported for event contract to event contract transfers. Omit so the
         keys are not sent; an explicit ``0`` is emitted.
@@ -205,15 +212,28 @@ class TransfersResource(SyncResource):
         return IntraExchangeInstanceTransferResponse.model_validate(data)
 
     def create_subaccount(
-        self, *, extra_headers: dict[str, str] | None = None
+        self,
+        *,
+        instrument_type: InstrumentTypeLiteral | None = None,
+        extra_headers: dict[str, str] | None = None,
     ) -> CreateSubaccountResponse:
-        """Create a new margin subaccount (returns its sequential number)."""
+        """Create a new margin subaccount (returns its sequential number).
+
+        ``instrument_type`` is a query param (``future`` default / ``swap``);
+        omit so the key is not sent. POST is never retried.
+        """
         self._require_auth()
         # Spec defines no requestBody, but httpx omits Content-Type when no body
         # is passed and demo rejects the POST with `invalid_content_type`.
         # json={} forces Content-Type: application/json — same workaround as the
         # event-contract SubaccountsResource.create. Response is HTTP 201.
-        data = self._post("/portfolio/margin/subaccounts", json={}, extra_headers=extra_headers)
+        params = _params(instrument_type=instrument_type)
+        data = self._post(
+            "/portfolio/margin/subaccounts",
+            params=params,
+            json={},
+            extra_headers=extra_headers,
+        )
         return CreateSubaccountResponse.model_validate(data)
 
     @overload
@@ -306,7 +326,10 @@ class AsyncTransfersResource(AsyncResource):
     ) -> IntraExchangeInstanceTransferResponse:
         """Move funds between your Predictions and Perps accounts.
 
-        Not available to FCM members or self-clearing members.
+        Eligible self-clearing members can transfer whole cents between
+        Predictions shard 0 and their USD futures settlement balance.
+        Use the primary account on both sides and specify the amount in
+        centicents, in multiples of 100.
         ``source_subaccount`` / ``destination_subaccount`` are optional; only
         supported for event contract to event contract transfers. Omit so the
         keys are not sent; an explicit ``0`` is emitted.
@@ -334,14 +357,21 @@ class AsyncTransfersResource(AsyncResource):
         return IntraExchangeInstanceTransferResponse.model_validate(data)
 
     async def create_subaccount(
-        self, *, extra_headers: dict[str, str] | None = None
+        self,
+        *,
+        instrument_type: InstrumentTypeLiteral | None = None,
+        extra_headers: dict[str, str] | None = None,
     ) -> CreateSubaccountResponse:
         """Create a new margin subaccount (returns its sequential number)."""
         self._require_auth()
         # json={} forces Content-Type: application/json — demo rejects the
         # bodyless POST with `invalid_content_type`. Response is HTTP 201.
+        params = _params(instrument_type=instrument_type)
         data = await self._post(
-            "/portfolio/margin/subaccounts", json={}, extra_headers=extra_headers
+            "/portfolio/margin/subaccounts",
+            params=params,
+            json={},
+            extra_headers=extra_headers,
         )
         return CreateSubaccountResponse.model_validate(data)
 
