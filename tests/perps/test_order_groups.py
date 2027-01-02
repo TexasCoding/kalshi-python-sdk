@@ -26,6 +26,7 @@ from kalshi.perps.models.order_groups import (
 )
 
 BASE = "https://external-api.demo.kalshi.co/trade-api/v2"
+READ_BASE = "https://external-api-read.demo.kalshi.co/trade-api/v2"
 
 
 def _signed(request: httpx.Request) -> bool:
@@ -43,7 +44,7 @@ def _signed(request: httpx.Request) -> bool:
 class TestList:
     @respx.mock
     def test_happy(self, perps_client: PerpsClient) -> None:
-        route = respx.get(f"{BASE}/margin/order_groups").mock(
+        route = respx.get(f"{READ_BASE}/margin/order_groups").mock(
             return_value=httpx.Response(
                 200,
                 json={
@@ -77,7 +78,7 @@ class TestList:
     def test_empty_when_absent_or_null(self, perps_client: PerpsClient) -> None:
         # #404: order_groups is spec-OPTIONAL, so it stays tolerant — a missing
         # OR null array yields [] (unlike the spec-required perps list endpoints).
-        route = respx.get(f"{BASE}/margin/order_groups")
+        route = respx.get(f"{READ_BASE}/margin/order_groups")
         route.mock(return_value=httpx.Response(200, json={}))
         assert perps_client.order_groups.list() == []
         route.mock(return_value=httpx.Response(200, json={"order_groups": None}))
@@ -85,7 +86,7 @@ class TestList:
 
     @respx.mock
     def test_subaccount_query_param(self, perps_client: PerpsClient) -> None:
-        route = respx.get(f"{BASE}/margin/order_groups").mock(
+        route = respx.get(f"{READ_BASE}/margin/order_groups").mock(
             return_value=httpx.Response(200, json={"order_groups": []})
         )
         perps_client.order_groups.list(subaccount=3)
@@ -93,7 +94,7 @@ class TestList:
 
     @respx.mock
     def test_unauthenticated_raises_before_http(self) -> None:
-        route = respx.get(f"{BASE}/margin/order_groups").mock(
+        route = respx.get(f"{READ_BASE}/margin/order_groups").mock(
             return_value=httpx.Response(200, json={"order_groups": []})
         )
         client = PerpsClient(config=PerpsConfig.demo())
@@ -104,7 +105,7 @@ class TestList:
 
     @respx.mock
     def test_server_401_maps(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/order_groups").mock(
+        respx.get(f"{READ_BASE}/margin/order_groups").mock(
             return_value=httpx.Response(401, json={"error": {"code": "unauthorized"}})
         )
         with pytest.raises(KalshiAuthError):
@@ -117,7 +118,7 @@ class TestList:
 class TestGet:
     @respx.mock
     def test_happy(self, perps_client: PerpsClient) -> None:
-        route = respx.get(f"{BASE}/margin/order_groups/og-9").mock(
+        route = respx.get(f"{READ_BASE}/margin/order_groups/og-9").mock(
             return_value=httpx.Response(
                 200,
                 json={
@@ -136,7 +137,7 @@ class TestGet:
 
     @respx.mock
     def test_null_orders_coerced_to_empty(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/order_groups/og-1").mock(
+        respx.get(f"{READ_BASE}/margin/order_groups/og-1").mock(
             return_value=httpx.Response(
                 200,
                 json={"is_auto_cancel_enabled": False, "orders": None},
@@ -147,7 +148,7 @@ class TestGet:
 
     @respx.mock
     def test_subaccount_query_param(self, perps_client: PerpsClient) -> None:
-        route = respx.get(f"{BASE}/margin/order_groups/og-1").mock(
+        route = respx.get(f"{READ_BASE}/margin/order_groups/og-1").mock(
             return_value=httpx.Response(
                 200, json={"is_auto_cancel_enabled": False, "orders": []}
             )
@@ -157,7 +158,7 @@ class TestGet:
 
     @respx.mock
     def test_404_maps(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/order_groups/missing").mock(
+        respx.get(f"{READ_BASE}/margin/order_groups/missing").mock(
             return_value=httpx.Response(404, json={"error": {"code": "not_found"}})
         )
         with pytest.raises(KalshiNotFoundError):
@@ -403,7 +404,7 @@ class TestUpdateLimit:
 class TestAsync:
     @respx.mock
     async def test_list(self, async_perps_client: AsyncPerpsClient) -> None:
-        respx.get(f"{BASE}/margin/order_groups").mock(
+        respx.get(f"{READ_BASE}/margin/order_groups").mock(
             return_value=httpx.Response(
                 200,
                 json={
@@ -448,7 +449,7 @@ class TestAsync:
 
     @respx.mock
     async def test_unauthenticated_raises_before_http(self) -> None:
-        route = respx.get(f"{BASE}/margin/order_groups").mock(
+        route = respx.get(f"{READ_BASE}/margin/order_groups").mock(
             return_value=httpx.Response(200, json={"order_groups": []})
         )
         client = AsyncPerpsClient(config=PerpsConfig.demo())

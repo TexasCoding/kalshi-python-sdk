@@ -12,7 +12,7 @@ from kalshi.errors import AuthRequiredError, KalshiServerError
 from kalshi.perps import AsyncPerpsClient, PerpsClient, PerpsConfig
 from kalshi.perps.models.common import ExchangeInstance
 
-BASE = "https://external-api.demo.kalshi.co/trade-api/v2"
+READ_BASE = "https://external-api-read.demo.kalshi.co/trade-api/v2"
 
 
 # ── status ──────────────────────────────────────────────────────────────────
@@ -21,7 +21,7 @@ BASE = "https://external-api.demo.kalshi.co/trade-api/v2"
 class TestStatus:
     @respx.mock
     def test_happy(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/exchange/status").mock(
+        respx.get(f"{READ_BASE}/margin/exchange/status").mock(
             return_value=httpx.Response(
                 200, json={"exchange_active": True, "trading_active": False}
             )
@@ -32,7 +32,7 @@ class TestStatus:
 
     @respx.mock
     def test_extra_field_tolerated(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/exchange/status").mock(
+        respx.get(f"{READ_BASE}/margin/exchange/status").mock(
             return_value=httpx.Response(
                 200,
                 json={"exchange_active": True, "trading_active": True, "new_server_field": 1},
@@ -43,7 +43,7 @@ class TestStatus:
 
     @respx.mock
     async def test_async(self, async_perps_client: AsyncPerpsClient) -> None:
-        respx.get(f"{BASE}/margin/exchange/status").mock(
+        respx.get(f"{READ_BASE}/margin/exchange/status").mock(
             return_value=httpx.Response(200, json={"exchange_active": True, "trading_active": True})
         )
         status = await async_perps_client.exchange.status()
@@ -57,14 +57,14 @@ class TestStatus:
 class TestEnabled:
     @respx.mock
     def test_happy(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/enabled").mock(
+        respx.get(f"{READ_BASE}/margin/enabled").mock(
             return_value=httpx.Response(200, json={"enabled": True})
         )
         assert perps_client.exchange.enabled().enabled is True
 
     @respx.mock
     def test_unauthenticated_raises_before_http(self) -> None:
-        route = respx.get(f"{BASE}/margin/enabled").mock(
+        route = respx.get(f"{READ_BASE}/margin/enabled").mock(
             return_value=httpx.Response(200, json={"enabled": True})
         )
         client = PerpsClient(config=PerpsConfig.demo())
@@ -75,7 +75,7 @@ class TestEnabled:
 
     @respx.mock
     def test_server_401_maps(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/enabled").mock(
+        respx.get(f"{READ_BASE}/margin/enabled").mock(
             return_value=httpx.Response(401, json={"error": {"code": "unauthorized"}})
         )
         with pytest.raises(Exception):  # noqa: B017 — mapped SDK auth error
@@ -83,7 +83,7 @@ class TestEnabled:
 
     @respx.mock
     async def test_async_unauth_raises_before_http(self) -> None:
-        route = respx.get(f"{BASE}/margin/enabled").mock(
+        route = respx.get(f"{READ_BASE}/margin/enabled").mock(
             return_value=httpx.Response(200, json={"enabled": True})
         )
         client = AsyncPerpsClient(config=PerpsConfig.demo())
@@ -99,7 +99,7 @@ class TestEnabled:
 class TestRiskParameters:
     @respx.mock
     def test_happy(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/risk_parameters").mock(
+        respx.get(f"{READ_BASE}/margin/risk_parameters").mock(
             return_value=httpx.Response(
                 200,
                 json={
@@ -117,7 +117,7 @@ class TestRiskParameters:
 
     @respx.mock
     def test_empty_multiplier_map(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/risk_parameters").mock(
+        respx.get(f"{READ_BASE}/margin/risk_parameters").mock(
             return_value=httpx.Response(
                 200,
                 json={
@@ -131,7 +131,7 @@ class TestRiskParameters:
 
     @respx.mock
     def test_high_precision_double_no_float_drift(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/risk_parameters").mock(
+        respx.get(f"{READ_BASE}/margin/risk_parameters").mock(
             return_value=httpx.Response(
                 200,
                 json={
@@ -147,7 +147,7 @@ class TestRiskParameters:
 
     @respx.mock
     def test_server_error_maps(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/risk_parameters").mock(return_value=httpx.Response(500))
+        respx.get(f"{READ_BASE}/margin/risk_parameters").mock(return_value=httpx.Response(500))
         with pytest.raises(KalshiServerError):
             perps_client.exchange.risk_parameters()
 

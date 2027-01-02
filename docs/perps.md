@@ -7,12 +7,16 @@ recommends **separate API keys** for it.
 
 | Surface | Client | Host (prod / demo) | Auth |
 |---|---|---|---|
-| Perps REST | `PerpsClient` / `AsyncPerpsClient` | `external-api.kalshi.com` / `external-api.demo.kalshi.co` (`/trade-api/v2`) | RSA-PSS (same signer as `KalshiClient`) |
+| Perps REST | `PerpsClient` / `AsyncPerpsClient` | Trading (POST/PUT/DELETE): `external-api.kalshi.com` / `external-api.demo.kalshi.co`; GET: `external-api-read.kalshi.com` / `external-api-read.demo.kalshi.co` (`/trade-api/v2`) | RSA-PSS (same signer as `KalshiClient`) |
 | Perps WebSocket | `PerpsWebSocket` | `external-api-margin-ws.kalshi.com` / `external-api-margin-ws.demo.kalshi.co` (`/trade-api/ws/v2/margin`) | RSA-PSS apiKey |
 | SCM "Klear" | `KlearClient` / `AsyncKlearClient` | `api.klear.kalshi.com` / `demo-api.kalshi.co` (`/klear-api/v1`) | Bearer `admin_user_id:access_token` |
 
-The RSA-PSS signer and the HTTP transport are **reused unchanged** from the
-prediction API — only the host, config, and credentials differ.
+The RSA-PSS signer and HTTP transport are reused from the prediction API.
+On the canonical production and demo trading hosts, GET is sent to the
+matching `external-api-read` host with the same `/trade-api/v2` path; POST,
+PUT, and DELETE stay on the trading host. Signatures still cover
+`/trade-api/v2/...`. A custom `base_url` (localhost, a proxy, or
+`allow_unknown_host`) keeps GET on that host.
 
 ## Client construction
 

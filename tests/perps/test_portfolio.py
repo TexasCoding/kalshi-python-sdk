@@ -29,6 +29,7 @@ from kalshi.perps.models.portfolio import (
 )
 
 BASE = "https://external-api.demo.kalshi.co/trade-api/v2"
+READ_BASE = "https://external-api-read.demo.kalshi.co/trade-api/v2"
 
 
 # ── sample payloads ──────────────────────────────────────────────────────────
@@ -98,7 +99,7 @@ def _trade() -> dict[str, object]:
 class TestPositions:
     @respx.mock
     def test_happy_long_and_short(self, perps_client: PerpsClient) -> None:
-        route = respx.get(f"{BASE}/margin/positions").mock(
+        route = respx.get(f"{READ_BASE}/margin/positions").mock(
             return_value=httpx.Response(
                 200, json={"positions": [_long_position(), _short_position()]}
             )
@@ -123,7 +124,7 @@ class TestPositions:
     def test_roe_null(self, perps_client: PerpsClient) -> None:
         payload = _long_position()
         payload["roe"] = None
-        respx.get(f"{BASE}/margin/positions").mock(
+        respx.get(f"{READ_BASE}/margin/positions").mock(
             return_value=httpx.Response(200, json={"positions": [payload]})
         )
         resp = perps_client.portfolio.positions()
@@ -139,7 +140,7 @@ class TestPositions:
 
     @respx.mock
     def test_empty_positions(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/positions").mock(
+        respx.get(f"{READ_BASE}/margin/positions").mock(
             return_value=httpx.Response(200, json={"positions": []})
         )
         assert perps_client.portfolio.positions().positions == []
@@ -147,14 +148,14 @@ class TestPositions:
     @respx.mock
     def test_null_positions_coerced_to_empty(self, perps_client: PerpsClient) -> None:
         # NullableList tolerates server null and coerces to [].
-        respx.get(f"{BASE}/margin/positions").mock(
+        respx.get(f"{READ_BASE}/margin/positions").mock(
             return_value=httpx.Response(200, json={"positions": None})
         )
         assert perps_client.portfolio.positions().positions == []
 
     @respx.mock
     def test_query_params_dropped_when_none(self, perps_client: PerpsClient) -> None:
-        route = respx.get(f"{BASE}/margin/positions").mock(
+        route = respx.get(f"{READ_BASE}/margin/positions").mock(
             return_value=httpx.Response(200, json={"positions": []})
         )
         perps_client.portfolio.positions(subaccount=3, ticker="BTC-PERP")
@@ -164,7 +165,7 @@ class TestPositions:
 
     @respx.mock
     def test_query_params_omitted(self, perps_client: PerpsClient) -> None:
-        route = respx.get(f"{BASE}/margin/positions").mock(
+        route = respx.get(f"{READ_BASE}/margin/positions").mock(
             return_value=httpx.Response(200, json={"positions": []})
         )
         perps_client.portfolio.positions()
@@ -174,7 +175,7 @@ class TestPositions:
 
     @respx.mock
     def test_unauthenticated_raises_before_http(self) -> None:
-        route = respx.get(f"{BASE}/margin/positions").mock(
+        route = respx.get(f"{READ_BASE}/margin/positions").mock(
             return_value=httpx.Response(200, json={"positions": []})
         )
         client = PerpsClient(config=PerpsConfig.demo())
@@ -185,7 +186,7 @@ class TestPositions:
 
     @respx.mock
     def test_server_401_maps(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/positions").mock(
+        respx.get(f"{READ_BASE}/margin/positions").mock(
             return_value=httpx.Response(401, json={"error": {"code": "unauthorized"}})
         )
         with pytest.raises(KalshiAuthError):
@@ -193,7 +194,7 @@ class TestPositions:
 
     @respx.mock
     async def test_async_happy(self, async_perps_client: AsyncPerpsClient) -> None:
-        respx.get(f"{BASE}/margin/positions").mock(
+        respx.get(f"{READ_BASE}/margin/positions").mock(
             return_value=httpx.Response(200, json={"positions": [_long_position()]})
         )
         resp = await async_perps_client.portfolio.positions()
@@ -202,7 +203,7 @@ class TestPositions:
 
     @respx.mock
     async def test_async_unauth_raises_before_http(self) -> None:
-        route = respx.get(f"{BASE}/margin/positions").mock(
+        route = respx.get(f"{READ_BASE}/margin/positions").mock(
             return_value=httpx.Response(200, json={"positions": []})
         )
         client = AsyncPerpsClient(config=PerpsConfig.demo())
@@ -218,7 +219,7 @@ class TestPositions:
 class TestFills:
     @respx.mock
     def test_happy_single_page(self, perps_client: PerpsClient) -> None:
-        route = respx.get(f"{BASE}/margin/fills").mock(
+        route = respx.get(f"{READ_BASE}/margin/fills").mock(
             return_value=httpx.Response(200, json={"fills": [_fill()], "cursor": ""})
         )
         page = perps_client.portfolio.fills()
@@ -234,7 +235,7 @@ class TestFills:
 
     @respx.mock
     def test_order_source_present_and_absent(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/fills").mock(
+        respx.get(f"{READ_BASE}/margin/fills").mock(
             return_value=httpx.Response(
                 200,
                 json={"fills": [_fill("system"), _fill()], "cursor": ""},
@@ -246,7 +247,7 @@ class TestFills:
 
     @respx.mock
     def test_query_params(self, perps_client: PerpsClient) -> None:
-        route = respx.get(f"{BASE}/margin/fills").mock(
+        route = respx.get(f"{READ_BASE}/margin/fills").mock(
             return_value=httpx.Response(200, json={"fills": [], "cursor": ""})
         )
         perps_client.portfolio.fills(
@@ -261,7 +262,7 @@ class TestFills:
 
     @respx.mock
     def test_params_dropped_when_none(self, perps_client: PerpsClient) -> None:
-        route = respx.get(f"{BASE}/margin/fills").mock(
+        route = respx.get(f"{READ_BASE}/margin/fills").mock(
             return_value=httpx.Response(200, json={"fills": [], "cursor": ""})
         )
         perps_client.portfolio.fills()
@@ -279,14 +280,14 @@ class TestFills:
             httpx.Response(200, json={"fills": [_fill(), _fill()], "cursor": "abc"}),
             httpx.Response(200, json={"fills": [_fill()], "cursor": ""}),
         ]
-        respx.get(f"{BASE}/margin/fills").mock(side_effect=responses)
+        respx.get(f"{READ_BASE}/margin/fills").mock(side_effect=responses)
         items = list(perps_client.portfolio.fills_all())
         assert len(items) == 3
         assert all(isinstance(f, MarginFill) for f in items)
 
     @respx.mock
     def test_fills_all_max_pages_cap(self, perps_client: PerpsClient) -> None:
-        route = respx.get(f"{BASE}/margin/fills").mock(
+        route = respx.get(f"{READ_BASE}/margin/fills").mock(
             return_value=httpx.Response(200, json={"fills": [_fill()], "cursor": "more"})
         )
         items = list(perps_client.portfolio.fills_all(max_pages=1))
@@ -299,13 +300,13 @@ class TestFills:
 
     @respx.mock
     def test_server_500_propagates(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/fills").mock(return_value=httpx.Response(500))
+        respx.get(f"{READ_BASE}/margin/fills").mock(return_value=httpx.Response(500))
         with pytest.raises(KalshiServerError):
             perps_client.portfolio.fills()
 
     @respx.mock
     def test_unauthenticated_raises_before_http(self) -> None:
-        route = respx.get(f"{BASE}/margin/fills").mock(
+        route = respx.get(f"{READ_BASE}/margin/fills").mock(
             return_value=httpx.Response(200, json={"fills": [], "cursor": ""})
         )
         client = PerpsClient(config=PerpsConfig.demo())
@@ -316,7 +317,7 @@ class TestFills:
 
     @respx.mock
     def test_fills_all_unauthenticated_raises_before_http(self) -> None:
-        route = respx.get(f"{BASE}/margin/fills").mock(
+        route = respx.get(f"{READ_BASE}/margin/fills").mock(
             return_value=httpx.Response(200, json={"fills": [], "cursor": ""})
         )
         client = PerpsClient(config=PerpsConfig.demo())
@@ -327,7 +328,7 @@ class TestFills:
 
     @respx.mock
     async def test_async_happy(self, async_perps_client: AsyncPerpsClient) -> None:
-        respx.get(f"{BASE}/margin/fills").mock(
+        respx.get(f"{READ_BASE}/margin/fills").mock(
             return_value=httpx.Response(200, json={"fills": [_fill()], "cursor": ""})
         )
         page = await async_perps_client.portfolio.fills()
@@ -342,14 +343,14 @@ class TestFills:
             httpx.Response(200, json={"fills": [_fill(), _fill()], "cursor": "abc"}),
             httpx.Response(200, json={"fills": [_fill()], "cursor": ""}),
         ]
-        respx.get(f"{BASE}/margin/fills").mock(side_effect=responses)
+        respx.get(f"{READ_BASE}/margin/fills").mock(side_effect=responses)
         items = [f async for f in async_perps_client.portfolio.fills_all()]
         assert len(items) == 3
         await async_perps_client.close()
 
     @respx.mock
     async def test_async_fills_all_unauth_raises_before_http(self) -> None:
-        route = respx.get(f"{BASE}/margin/fills").mock(
+        route = respx.get(f"{READ_BASE}/margin/fills").mock(
             return_value=httpx.Response(200, json={"fills": [], "cursor": ""})
         )
         client = AsyncPerpsClient(config=PerpsConfig.demo())
@@ -367,7 +368,7 @@ class TestFills:
 class TestTrades:
     @respx.mock
     def test_happy(self, perps_client: PerpsClient) -> None:
-        route = respx.get(f"{BASE}/margin/trades").mock(
+        route = respx.get(f"{READ_BASE}/margin/trades").mock(
             return_value=httpx.Response(200, json={"trades": [_trade()], "cursor": ""})
         )
         page = perps_client.portfolio.trades(ticker="BTC-PERP")
@@ -384,7 +385,7 @@ class TestTrades:
     @respx.mock
     def test_public_unauthenticated_client_works(self) -> None:
         # /margin/trades is public — no _require_auth(), so an unauth client works.
-        route = respx.get(f"{BASE}/margin/trades").mock(
+        route = respx.get(f"{READ_BASE}/margin/trades").mock(
             return_value=httpx.Response(200, json={"trades": [_trade()], "cursor": ""})
         )
         client = PerpsClient(config=PerpsConfig.demo())
@@ -395,7 +396,7 @@ class TestTrades:
 
     @respx.mock
     def test_ticker_omitted_not_sent(self, perps_client: PerpsClient) -> None:
-        route = respx.get(f"{BASE}/margin/trades").mock(
+        route = respx.get(f"{READ_BASE}/margin/trades").mock(
             return_value=httpx.Response(200, json={"trades": [_trade()], "cursor": ""})
         )
         page = perps_client.portfolio.trades()
@@ -404,7 +405,7 @@ class TestTrades:
 
     @respx.mock
     def test_trades_all_ticker_omitted_not_sent(self, perps_client: PerpsClient) -> None:
-        route = respx.get(f"{BASE}/margin/trades").mock(
+        route = respx.get(f"{READ_BASE}/margin/trades").mock(
             return_value=httpx.Response(200, json={"trades": [_trade()], "cursor": ""})
         )
         items = list(perps_client.portfolio.trades_all())
@@ -413,7 +414,7 @@ class TestTrades:
 
     @respx.mock
     def test_query_params(self, perps_client: PerpsClient) -> None:
-        route = respx.get(f"{BASE}/margin/trades").mock(
+        route = respx.get(f"{READ_BASE}/margin/trades").mock(
             return_value=httpx.Response(200, json={"trades": [], "cursor": ""})
         )
         perps_client.portfolio.trades(
@@ -428,7 +429,7 @@ class TestTrades:
 
     @respx.mock
     def test_optional_params_dropped(self, perps_client: PerpsClient) -> None:
-        route = respx.get(f"{BASE}/margin/trades").mock(
+        route = respx.get(f"{READ_BASE}/margin/trades").mock(
             return_value=httpx.Response(200, json={"trades": [], "cursor": ""})
         )
         perps_client.portfolio.trades(ticker="BTC-PERP")
@@ -447,7 +448,7 @@ class TestTrades:
             httpx.Response(200, json={"trades": [_trade(), _trade()], "cursor": "p2"}),
             httpx.Response(200, json={"trades": [_trade()], "cursor": ""}),
         ]
-        respx.get(f"{BASE}/margin/trades").mock(side_effect=responses)
+        respx.get(f"{READ_BASE}/margin/trades").mock(side_effect=responses)
         items = list(perps_client.portfolio.trades_all(ticker="BTC-PERP"))
         assert len(items) == 3
 
@@ -460,14 +461,14 @@ class TestTrades:
             httpx.Response(200, json={"trades": [_trade()], "cursor": "p3"}),
             httpx.Response(200, json={"trades": [_trade()], "cursor": "p4"}),
         ]
-        route = respx.get(f"{BASE}/margin/trades").mock(side_effect=responses)
+        route = respx.get(f"{READ_BASE}/margin/trades").mock(side_effect=responses)
         items = list(perps_client.portfolio.trades_all(ticker="BTC-PERP", max_pages=2))
         assert len(items) == 2
         assert route.call_count == 2
 
     @respx.mock
     def test_bad_request_maps(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/trades").mock(
+        respx.get(f"{READ_BASE}/margin/trades").mock(
             return_value=httpx.Response(400, json={"error": {"code": "bad_ticker"}})
         )
         with pytest.raises(KalshiValidationError):
@@ -475,7 +476,7 @@ class TestTrades:
 
     @respx.mock
     async def test_async_public_unauthenticated_works(self) -> None:
-        route = respx.get(f"{BASE}/margin/trades").mock(
+        route = respx.get(f"{READ_BASE}/margin/trades").mock(
             return_value=httpx.Response(200, json={"trades": [_trade()], "cursor": ""})
         )
         client = AsyncPerpsClient(config=PerpsConfig.demo())
@@ -489,7 +490,7 @@ class TestTrades:
     async def test_async_ticker_omitted_not_sent(
         self, async_perps_client: AsyncPerpsClient
     ) -> None:
-        route = respx.get(f"{BASE}/margin/trades").mock(
+        route = respx.get(f"{READ_BASE}/margin/trades").mock(
             return_value=httpx.Response(200, json={"trades": [_trade()], "cursor": ""})
         )
         page = await async_perps_client.portfolio.trades()
@@ -505,7 +506,7 @@ class TestTrades:
             httpx.Response(200, json={"trades": [_trade()], "cursor": "p2"}),
             httpx.Response(200, json={"trades": [_trade()], "cursor": ""}),
         ]
-        respx.get(f"{BASE}/margin/trades").mock(side_effect=responses)
+        respx.get(f"{READ_BASE}/margin/trades").mock(side_effect=responses)
         items = [t async for t in async_perps_client.portfolio.trades_all(ticker="BTC-PERP")]
         assert len(items) == 2
         await async_perps_client.close()
@@ -514,7 +515,7 @@ class TestTrades:
     def test_is_block_trade_filter_serializes(self, perps_client: PerpsClient) -> None:
         """``False`` must be sent explicitly (not dropped) so callers can
         request only non-block trades."""
-        route = respx.get(f"{BASE}/margin/trades").mock(
+        route = respx.get(f"{READ_BASE}/margin/trades").mock(
             return_value=httpx.Response(200, json={"trades": [_trade()], "cursor": ""})
         )
         perps_client.portfolio.trades(is_block_trade=True)
@@ -528,7 +529,7 @@ class TestTrades:
     def test_trades_all_is_block_trade_filter_serializes(
         self, perps_client: PerpsClient
     ) -> None:
-        route = respx.get(f"{BASE}/margin/trades").mock(
+        route = respx.get(f"{READ_BASE}/margin/trades").mock(
             return_value=httpx.Response(200, json={"trades": [_trade()], "cursor": ""})
         )
         list(perps_client.portfolio.trades_all(is_block_trade=True))
@@ -542,7 +543,7 @@ class TestTrades:
     async def test_async_is_block_trade_filter_serializes(
         self, async_perps_client: AsyncPerpsClient
     ) -> None:
-        route = respx.get(f"{BASE}/margin/trades").mock(
+        route = respx.get(f"{READ_BASE}/margin/trades").mock(
             return_value=httpx.Response(200, json={"trades": [_trade()], "cursor": ""})
         )
         await async_perps_client.portfolio.trades(is_block_trade=True)
@@ -557,7 +558,7 @@ class TestTrades:
     async def test_async_trades_all_is_block_trade_filter_serializes(
         self, async_perps_client: AsyncPerpsClient
     ) -> None:
-        route = respx.get(f"{BASE}/margin/trades").mock(
+        route = respx.get(f"{READ_BASE}/margin/trades").mock(
             return_value=httpx.Response(200, json={"trades": [_trade()], "cursor": ""})
         )
         items = [
@@ -577,7 +578,7 @@ class TestTrades:
 
     @respx.mock
     def test_is_block_trade_server_4xx_raises(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/trades").mock(
+        respx.get(f"{READ_BASE}/margin/trades").mock(
             return_value=httpx.Response(400, json={"error": {"code": "bad_request"}})
         )
         with pytest.raises(KalshiValidationError):
@@ -587,7 +588,7 @@ class TestTrades:
     async def test_async_is_block_trade_server_4xx_raises(
         self, async_perps_client: AsyncPerpsClient
     ) -> None:
-        respx.get(f"{BASE}/margin/trades").mock(
+        respx.get(f"{READ_BASE}/margin/trades").mock(
             return_value=httpx.Response(400, json={"error": {"code": "bad_request"}})
         )
         with pytest.raises(KalshiValidationError):
@@ -625,7 +626,7 @@ def _exit_trigger(**overrides: object) -> dict[str, object]:
 class TestExitTriggers:
     @respx.mock
     def test_cross_list(self, perps_client: PerpsClient) -> None:
-        route = respx.get(f"{BASE}/margin/cross/positions/BTC-PERP/exit_trigger").mock(
+        route = respx.get(f"{READ_BASE}/margin/cross/positions/BTC-PERP/exit_trigger").mock(
             return_value=httpx.Response(200, json={"exit_triggers": [_exit_trigger()]})
         )
         resp = perps_client.portfolio.cross_exit_triggers("BTC-PERP", kind="bracket")
@@ -749,7 +750,7 @@ class TestExitTriggers:
     def test_isolated_roundtrip(self, perps_client: PerpsClient) -> None:
         from kalshi.perps.models.portfolio import SetIsolatedExitTriggerRequest
 
-        respx.get(f"{BASE}/margin/isolated/positions/ETH-PERP/exit_trigger").mock(
+        respx.get(f"{READ_BASE}/margin/isolated/positions/ETH-PERP/exit_trigger").mock(
             return_value=httpx.Response(200, json={"exit_triggers": []})
         )
         route = respx.put(f"{BASE}/margin/isolated/positions/ETH-PERP/exit_trigger").mock(
@@ -816,7 +817,7 @@ class TestExitTriggers:
 
     @respx.mock
     async def test_async_cross_list(self, async_perps_client: AsyncPerpsClient) -> None:
-        respx.get(f"{BASE}/margin/cross/positions/BTC-PERP/exit_trigger").mock(
+        respx.get(f"{READ_BASE}/margin/cross/positions/BTC-PERP/exit_trigger").mock(
             return_value=httpx.Response(200, json={"exit_triggers": [_exit_trigger()]})
         )
         resp = await async_perps_client.portfolio.cross_exit_triggers("BTC-PERP")

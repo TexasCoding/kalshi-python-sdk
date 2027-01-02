@@ -142,7 +142,12 @@ class AsyncPerpsClient:
                 config_kwargs["max_retries"] = max_retries
             self._config = PerpsConfig(**config_kwargs)  # type: ignore[arg-type]
 
-        self._transport = AsyncTransport(self._auth, self._config, transport=transport)
+        self._transport = AsyncTransport(
+            self._auth,
+            self._config,
+            transport=transport,
+            read_base_url=self._config.read_base_url,
+        )
         self.exchange = AsyncPerpsExchangeResource(self._transport)
         self.markets = AsyncPerpsMarketsResource(self._transport)
         self.orders = AsyncMarginOrdersResource(self._transport)

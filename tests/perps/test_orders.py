@@ -32,6 +32,7 @@ from kalshi.perps.models.orders import (
 )
 
 BASE = "https://external-api.demo.kalshi.co/trade-api/v2"
+READ_BASE = "https://external-api-read.demo.kalshi.co/trade-api/v2"
 
 
 def _order_dict(**overrides: object) -> dict[str, object]:
@@ -351,7 +352,7 @@ class TestCreate:
 class TestGet:
     @respx.mock
     def test_happy_unwraps_order(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/orders/ord-1").mock(
+        respx.get(f"{READ_BASE}/margin/orders/ord-1").mock(
             return_value=httpx.Response(200, json={"order": _order_dict()})
         )
         order = perps_client.orders.get("ord-1")
@@ -364,7 +365,7 @@ class TestGet:
 
     @respx.mock
     def test_not_found(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/orders/missing").mock(
+        respx.get(f"{READ_BASE}/margin/orders/missing").mock(
             return_value=httpx.Response(404, json={"error": {"code": "not_found"}})
         )
         with pytest.raises(KalshiNotFoundError):
@@ -372,7 +373,7 @@ class TestGet:
 
     @respx.mock
     def test_unauthenticated_raises_before_http(self) -> None:
-        route = respx.get(f"{BASE}/margin/orders/ord-1").mock(
+        route = respx.get(f"{READ_BASE}/margin/orders/ord-1").mock(
             return_value=httpx.Response(200, json={"order": _order_dict()})
         )
         client = PerpsClient(config=PerpsConfig.demo())
@@ -383,7 +384,7 @@ class TestGet:
 
     @respx.mock
     async def test_async(self, async_perps_client: AsyncPerpsClient) -> None:
-        respx.get(f"{BASE}/margin/orders/ord-1").mock(
+        respx.get(f"{READ_BASE}/margin/orders/ord-1").mock(
             return_value=httpx.Response(200, json={"order": _order_dict(side="ask")})
         )
         order = await async_perps_client.orders.get("ord-1")
@@ -397,7 +398,7 @@ class TestGet:
 class TestList:
     @respx.mock
     def test_happy_envelope(self, perps_client: PerpsClient) -> None:
-        route = respx.get(f"{BASE}/margin/orders").mock(
+        route = respx.get(f"{READ_BASE}/margin/orders").mock(
             return_value=httpx.Response(
                 200, json={"orders": [_order_dict(), _order_dict(order_id="ord-2")], "cursor": "c2"}
             )
@@ -413,7 +414,7 @@ class TestList:
 
     @respx.mock
     def test_subaccount_param_only_when_passed(self, perps_client: PerpsClient) -> None:
-        route = respx.get(f"{BASE}/margin/orders").mock(
+        route = respx.get(f"{READ_BASE}/margin/orders").mock(
             return_value=httpx.Response(200, json={"orders": [], "cursor": ""})
         )
         perps_client.orders.list()
@@ -429,7 +430,7 @@ class TestList:
 
     @respx.mock
     def test_list_all_walks_two_pages(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/orders").mock(
+        respx.get(f"{READ_BASE}/margin/orders").mock(
             side_effect=[
                 httpx.Response(200, json={"orders": [_order_dict()], "cursor": "c2"}),
                 httpx.Response(
@@ -442,7 +443,7 @@ class TestList:
 
     @respx.mock
     def test_list_all_max_pages_caps(self, perps_client: PerpsClient) -> None:
-        route = respx.get(f"{BASE}/margin/orders").mock(
+        route = respx.get(f"{READ_BASE}/margin/orders").mock(
             return_value=httpx.Response(200, json={"orders": [_order_dict()], "cursor": "next"})
         )
         orders = list(perps_client.orders.list_all(max_pages=1))
@@ -451,7 +452,7 @@ class TestList:
 
     @respx.mock
     async def test_async_list_all(self, async_perps_client: AsyncPerpsClient) -> None:
-        respx.get(f"{BASE}/margin/orders").mock(
+        respx.get(f"{READ_BASE}/margin/orders").mock(
             side_effect=[
                 httpx.Response(200, json={"orders": [_order_dict()], "cursor": "c2"}),
                 httpx.Response(
@@ -802,7 +803,7 @@ class TestAmend:
 class TestListFcm:
     @respx.mock
     def test_happy_subtrader_in_query(self, perps_client: PerpsClient) -> None:
-        route = respx.get(f"{BASE}/margin/fcm/orders").mock(
+        route = respx.get(f"{READ_BASE}/margin/fcm/orders").mock(
             return_value=httpx.Response(200, json={"orders": [_order_dict()], "cursor": ""})
         )
         with pytest.warns(DeprecationWarning, match=r"list_fcm"):
@@ -820,7 +821,7 @@ class TestListFcm:
 
     @respx.mock
     def test_list_all_fcm_walks_pages(self, perps_client: PerpsClient) -> None:
-        route = respx.get(f"{BASE}/margin/fcm/orders").mock(
+        route = respx.get(f"{READ_BASE}/margin/fcm/orders").mock(
             side_effect=[
                 httpx.Response(200, json={"orders": [_order_dict()], "cursor": "c2"}),
                 httpx.Response(
@@ -836,7 +837,7 @@ class TestListFcm:
 
     @respx.mock
     def test_unauthenticated_raises_before_http(self) -> None:
-        route = respx.get(f"{BASE}/margin/fcm/orders").mock(
+        route = respx.get(f"{READ_BASE}/margin/fcm/orders").mock(
             return_value=httpx.Response(200, json={"orders": [], "cursor": ""})
         )
         client = PerpsClient(config=PerpsConfig.demo())
@@ -850,7 +851,7 @@ class TestListFcm:
 
     @respx.mock
     async def test_async_list_all_fcm(self, async_perps_client: AsyncPerpsClient) -> None:
-        respx.get(f"{BASE}/margin/fcm/orders").mock(
+        respx.get(f"{READ_BASE}/margin/fcm/orders").mock(
             return_value=httpx.Response(200, json={"orders": [_order_dict()], "cursor": ""})
         )
         with pytest.warns(DeprecationWarning, match=r"list_all_fcm|list_fcm"):
