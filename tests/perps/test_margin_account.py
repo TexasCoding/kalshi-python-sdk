@@ -996,7 +996,7 @@ class TestCorporateActionHaltFields:
                 "reopen_time": "2026-10-15T14:30:00Z",
             }
         )
-        respx.get(f"{BASE}/margin/corporate_actions").mock(
+        respx.get(f"{READ_BASE}/margin/corporate_actions").mock(
             return_value=httpx.Response(200, json={"corporate_actions": [notice]})
         )
         action = perps_client.margin.corporate_actions().corporate_actions[0]
