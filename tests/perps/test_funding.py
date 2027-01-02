@@ -28,7 +28,7 @@ from kalshi.perps.models.funding import (
     MarginPremiumIndexPoint,
 )
 
-BASE = "https://external-api.demo.kalshi.co/trade-api/v2"
+READ_BASE = "https://external-api-read.demo.kalshi.co/trade-api/v2"
 
 
 # ── rate_estimate ─────────────────────────────────────────────────────────────
@@ -37,7 +37,7 @@ BASE = "https://external-api.demo.kalshi.co/trade-api/v2"
 class TestRateEstimate:
     @respx.mock
     def test_happy(self, perps_client: PerpsClient) -> None:
-        route = respx.get(f"{BASE}/margin/funding_rates/estimate").mock(
+        route = respx.get(f"{READ_BASE}/margin/funding_rates/estimate").mock(
             return_value=httpx.Response(
                 200,
                 json={
@@ -68,7 +68,7 @@ class TestRateEstimate:
 
     @respx.mock
     def test_edge_only_required_field(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/funding_rates/estimate").mock(
+        respx.get(f"{READ_BASE}/margin/funding_rates/estimate").mock(
             return_value=httpx.Response(
                 200, json={"next_funding_time": "2026-06-04T16:00:00Z"}
             )
@@ -84,7 +84,7 @@ class TestRateEstimate:
 
     @respx.mock
     def test_error_400_maps(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/funding_rates/estimate").mock(
+        respx.get(f"{READ_BASE}/margin/funding_rates/estimate").mock(
             return_value=httpx.Response(400, json={"error": {"code": "bad_request"}})
         )
         with pytest.raises(KalshiValidationError):
@@ -92,7 +92,7 @@ class TestRateEstimate:
 
     @respx.mock
     def test_missing_required_field_raises(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/funding_rates/estimate").mock(
+        respx.get(f"{READ_BASE}/margin/funding_rates/estimate").mock(
             return_value=httpx.Response(200, json={"market_ticker": "BTC-PERP"})
         )
         with pytest.raises(ValidationError):
@@ -100,7 +100,7 @@ class TestRateEstimate:
 
     @respx.mock
     async def test_async_happy(self, async_perps_client: AsyncPerpsClient) -> None:
-        respx.get(f"{BASE}/margin/funding_rates/estimate").mock(
+        respx.get(f"{READ_BASE}/margin/funding_rates/estimate").mock(
             return_value=httpx.Response(
                 200,
                 json={
@@ -122,7 +122,7 @@ class TestRateEstimate:
 class TestPremiumIndex:
     @respx.mock
     def test_happy(self, perps_client: PerpsClient) -> None:
-        route = respx.get(f"{BASE}/margin/funding_rates/premium_index").mock(
+        route = respx.get(f"{READ_BASE}/margin/funding_rates/premium_index").mock(
             return_value=httpx.Response(
                 200,
                 json={
@@ -155,7 +155,7 @@ class TestPremiumIndex:
 
     @respx.mock
     def test_public_without_auth(self) -> None:
-        route = respx.get(f"{BASE}/margin/funding_rates/premium_index").mock(
+        route = respx.get(f"{READ_BASE}/margin/funding_rates/premium_index").mock(
             return_value=httpx.Response(200, json={"points": []})
         )
         client = PerpsClient(config=PerpsConfig.demo())
@@ -165,7 +165,7 @@ class TestPremiumIndex:
 
     @respx.mock
     def test_edge_empty_array(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/funding_rates/premium_index").mock(
+        respx.get(f"{READ_BASE}/margin/funding_rates/premium_index").mock(
             return_value=httpx.Response(200, json={"points": []})
         )
         assert (
@@ -175,7 +175,7 @@ class TestPremiumIndex:
     @respx.mock
     def test_missing_key_raises_but_null_tolerated(self, perps_client: PerpsClient) -> None:
         # `points` is spec-required: MISSING hard-fails, NULL -> [] (NullableList).
-        route = respx.get(f"{BASE}/margin/funding_rates/premium_index")
+        route = respx.get(f"{READ_BASE}/margin/funding_rates/premium_index")
         route.mock(return_value=httpx.Response(200, json={}))
         with pytest.raises(ValidationError):
             perps_client.funding.premium_index(ticker="BTC-PERP", start_ts=1, end_ts=2)
@@ -184,7 +184,7 @@ class TestPremiumIndex:
 
     @respx.mock
     def test_point_missing_required_raises(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/funding_rates/premium_index").mock(
+        respx.get(f"{READ_BASE}/margin/funding_rates/premium_index").mock(
             return_value=httpx.Response(
                 200, json={"points": [{"second_ts": "2026-06-04T12:00:00Z"}]}
             )
@@ -194,7 +194,7 @@ class TestPremiumIndex:
 
     @respx.mock
     def test_error_400_maps(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/funding_rates/premium_index").mock(
+        respx.get(f"{READ_BASE}/margin/funding_rates/premium_index").mock(
             return_value=httpx.Response(400, json={"error": {"code": "bad_request"}})
         )
         with pytest.raises(KalshiValidationError):
@@ -202,7 +202,7 @@ class TestPremiumIndex:
 
     @respx.mock
     async def test_async_happy(self, async_perps_client: AsyncPerpsClient) -> None:
-        respx.get(f"{BASE}/margin/funding_rates/premium_index").mock(
+        respx.get(f"{READ_BASE}/margin/funding_rates/premium_index").mock(
             return_value=httpx.Response(
                 200,
                 json={
@@ -224,7 +224,7 @@ class TestPremiumIndex:
 
     @respx.mock
     async def test_async_error_500_maps(self, async_perps_client: AsyncPerpsClient) -> None:
-        respx.get(f"{BASE}/margin/funding_rates/premium_index").mock(
+        respx.get(f"{READ_BASE}/margin/funding_rates/premium_index").mock(
             return_value=httpx.Response(500)
         )
         with pytest.raises(KalshiServerError):
@@ -240,7 +240,7 @@ class TestPremiumIndex:
 class TestHistoricalRates:
     @respx.mock
     def test_happy(self, perps_client: PerpsClient) -> None:
-        route = respx.get(f"{BASE}/margin/funding_rates/historical").mock(
+        route = respx.get(f"{READ_BASE}/margin/funding_rates/historical").mock(
             return_value=httpx.Response(
                 200,
                 json={
@@ -277,7 +277,7 @@ class TestHistoricalRates:
 
     @respx.mock
     def test_optional_params_omitted_when_none(self, perps_client: PerpsClient) -> None:
-        route = respx.get(f"{BASE}/margin/funding_rates/historical").mock(
+        route = respx.get(f"{READ_BASE}/margin/funding_rates/historical").mock(
             return_value=httpx.Response(200, json={"funding_rates": []})
         )
         perps_client.funding.historical_rates()
@@ -288,7 +288,7 @@ class TestHistoricalRates:
 
     @respx.mock
     def test_edge_empty_array(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/funding_rates/historical").mock(
+        respx.get(f"{READ_BASE}/margin/funding_rates/historical").mock(
             return_value=httpx.Response(200, json={"funding_rates": []})
         )
         assert perps_client.funding.historical_rates() == []
@@ -297,7 +297,7 @@ class TestHistoricalRates:
     def test_missing_key_raises_but_null_tolerated(self, perps_client: PerpsClient) -> None:
         # `funding_rates` is spec-required: MISSING hard-fails, NULL -> []
         # (NullableList; matches the prediction-API envelopes).
-        route = respx.get(f"{BASE}/margin/funding_rates/historical")
+        route = respx.get(f"{READ_BASE}/margin/funding_rates/historical")
         route.mock(return_value=httpx.Response(200, json={}))
         with pytest.raises(ValidationError):
             perps_client.funding.historical_rates()
@@ -306,7 +306,7 @@ class TestHistoricalRates:
 
     @respx.mock
     def test_error_500_maps(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/funding_rates/historical").mock(
+        respx.get(f"{READ_BASE}/margin/funding_rates/historical").mock(
             return_value=httpx.Response(500)
         )
         with pytest.raises(KalshiServerError):
@@ -314,7 +314,7 @@ class TestHistoricalRates:
 
     @respx.mock
     async def test_async_happy(self, async_perps_client: AsyncPerpsClient) -> None:
-        respx.get(f"{BASE}/margin/funding_rates/historical").mock(
+        respx.get(f"{READ_BASE}/margin/funding_rates/historical").mock(
             return_value=httpx.Response(
                 200,
                 json={
@@ -354,7 +354,7 @@ class TestHistory:
     @respx.mock
     def test_missing_history_raises_but_null_tolerated(self, perps_client: PerpsClient) -> None:
         # funding_history is spec-required: MISSING hard-fails, NULL -> [].
-        route = respx.get(f"{BASE}/margin/funding_history")
+        route = respx.get(f"{READ_BASE}/margin/funding_history")
         route.mock(return_value=httpx.Response(200, json={}))
         with pytest.raises(ValidationError):
             perps_client.funding.history(start_date="2026-06-01", end_date="2026-06-04")
@@ -365,7 +365,7 @@ class TestHistory:
 
     @respx.mock
     def test_happy(self, perps_client: PerpsClient) -> None:
-        route = respx.get(f"{BASE}/margin/funding_history").mock(
+        route = respx.get(f"{READ_BASE}/margin/funding_history").mock(
             return_value=httpx.Response(
                 200,
                 json={
@@ -403,7 +403,7 @@ class TestHistory:
 
     @respx.mock
     def test_unauthenticated_raises_before_http(self) -> None:
-        route = respx.get(f"{BASE}/margin/funding_history").mock(
+        route = respx.get(f"{READ_BASE}/margin/funding_history").mock(
             return_value=httpx.Response(200, json={"funding_history": []})
         )
         client = PerpsClient(config=PerpsConfig.demo())
@@ -414,7 +414,7 @@ class TestHistory:
 
     @respx.mock
     def test_edge_empty_array(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/funding_history").mock(
+        respx.get(f"{READ_BASE}/margin/funding_history").mock(
             return_value=httpx.Response(200, json={"funding_history": []})
         )
         out = perps_client.funding.history(start_date="2026-06-01", end_date="2026-06-04")
@@ -424,7 +424,7 @@ class TestHistory:
     def test_edge_missing_subaccount_key_raises(self, perps_client: PerpsClient) -> None:
         bad = _entry(funding_amount="1.00", subaccount_number=0)
         del bad["subaccount_number"]
-        respx.get(f"{BASE}/margin/funding_history").mock(
+        respx.get(f"{READ_BASE}/margin/funding_history").mock(
             return_value=httpx.Response(200, json={"funding_history": [bad]})
         )
         with pytest.raises(ValidationError):
@@ -432,7 +432,7 @@ class TestHistory:
 
     @respx.mock
     def test_optional_params_omitted(self, perps_client: PerpsClient) -> None:
-        route = respx.get(f"{BASE}/margin/funding_history").mock(
+        route = respx.get(f"{READ_BASE}/margin/funding_history").mock(
             return_value=httpx.Response(200, json={"funding_history": []})
         )
         perps_client.funding.history(start_date="2026-06-01", end_date="2026-06-04")
@@ -443,7 +443,7 @@ class TestHistory:
 
     @respx.mock
     def test_error_401_maps(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/funding_history").mock(
+        respx.get(f"{READ_BASE}/margin/funding_history").mock(
             return_value=httpx.Response(401, json={"error": {"code": "unauthorized"}})
         )
         with pytest.raises(KalshiAuthError):
@@ -451,7 +451,7 @@ class TestHistory:
 
     @respx.mock
     def test_error_403_maps(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/funding_history").mock(
+        respx.get(f"{READ_BASE}/margin/funding_history").mock(
             return_value=httpx.Response(403, json={"error": {"code": "forbidden"}})
         )
         with pytest.raises(KalshiAuthError):
@@ -459,7 +459,7 @@ class TestHistory:
 
     @respx.mock
     async def test_async_happy(self, async_perps_client: AsyncPerpsClient) -> None:
-        respx.get(f"{BASE}/margin/funding_history").mock(
+        respx.get(f"{READ_BASE}/margin/funding_history").mock(
             return_value=httpx.Response(
                 200,
                 json={
@@ -477,7 +477,7 @@ class TestHistory:
 
     @respx.mock
     async def test_async_unauth_raises_before_http(self) -> None:
-        route = respx.get(f"{BASE}/margin/funding_history").mock(
+        route = respx.get(f"{READ_BASE}/margin/funding_history").mock(
             return_value=httpx.Response(200, json={"funding_history": []})
         )
         client = AsyncPerpsClient(config=PerpsConfig.demo())

@@ -33,7 +33,7 @@ from kalshi.perps.models.margin_account import (
     MarginSubaccountBalance,
 )
 
-BASE = "https://external-api.demo.kalshi.co/trade-api/v2"
+READ_BASE = "https://external-api-read.demo.kalshi.co/trade-api/v2"
 
 
 # ── balance ───────────────────────────────────────────────────────────────────
@@ -42,7 +42,7 @@ BASE = "https://external-api.demo.kalshi.co/trade-api/v2"
 class TestBalance:
     @respx.mock
     def test_happy_multi_subaccount(self, perps_client: PerpsClient) -> None:
-        route = respx.get(f"{BASE}/margin/balance").mock(
+        route = respx.get(f"{READ_BASE}/margin/balance").mock(
             return_value=httpx.Response(
                 200,
                 json={
@@ -83,7 +83,7 @@ class TestBalance:
 
     @respx.mock
     def test_flag_omitted_by_default(self, perps_client: PerpsClient) -> None:
-        route = respx.get(f"{BASE}/margin/balance").mock(
+        route = respx.get(f"{READ_BASE}/margin/balance").mock(
             return_value=httpx.Response(
                 200, json={"subaccount_balances": [], "settled_funds": "0.0000"}
             )
@@ -94,7 +94,7 @@ class TestBalance:
 
     @respx.mock
     def test_omitted_settled_funds_parses_as_none(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/balance").mock(
+        respx.get(f"{READ_BASE}/margin/balance").mock(
             return_value=httpx.Response(200, json={"subaccount_balances": []})
         )
         resp = perps_client.margin.balance()
@@ -103,7 +103,7 @@ class TestBalance:
     @respx.mock
     def test_null_subaccount_balances_tolerated(self, perps_client: PerpsClient) -> None:
         # #407: NullableList coerces a server-returned null array to [].
-        respx.get(f"{BASE}/margin/balance").mock(
+        respx.get(f"{READ_BASE}/margin/balance").mock(
             return_value=httpx.Response(
                 200, json={"subaccount_balances": None, "settled_funds": "0.0000"}
             )
@@ -112,7 +112,7 @@ class TestBalance:
 
     @respx.mock
     def test_flag_true_sends_query_param(self, perps_client: PerpsClient) -> None:
-        route = respx.get(f"{BASE}/margin/balance").mock(
+        route = respx.get(f"{READ_BASE}/margin/balance").mock(
             return_value=httpx.Response(
                 200, json={"subaccount_balances": [], "settled_funds": "0.0000"}
             )
@@ -122,7 +122,7 @@ class TestBalance:
 
     @respx.mock
     def test_unauthenticated_raises_before_http(self) -> None:
-        route = respx.get(f"{BASE}/margin/balance").mock(
+        route = respx.get(f"{READ_BASE}/margin/balance").mock(
             return_value=httpx.Response(
                 200, json={"subaccount_balances": [], "settled_funds": "0.0000"}
             )
@@ -135,7 +135,7 @@ class TestBalance:
 
     @respx.mock
     def test_server_401_maps(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/balance").mock(
+        respx.get(f"{READ_BASE}/margin/balance").mock(
             return_value=httpx.Response(401, json={"error": {"code": "unauthorized"}})
         )
         with pytest.raises(Exception):  # noqa: B017 — mapped SDK auth error
@@ -143,7 +143,7 @@ class TestBalance:
 
     @respx.mock
     def test_server_403_maps(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/balance").mock(
+        respx.get(f"{READ_BASE}/margin/balance").mock(
             return_value=httpx.Response(403, json={"error": {"code": "forbidden"}})
         )
         with pytest.raises(Exception):  # noqa: B017 — mapped SDK forbidden error
@@ -151,7 +151,7 @@ class TestBalance:
 
     @respx.mock
     async def test_async_happy(self, async_perps_client: AsyncPerpsClient) -> None:
-        respx.get(f"{BASE}/margin/balance").mock(
+        respx.get(f"{READ_BASE}/margin/balance").mock(
             return_value=httpx.Response(
                 200,
                 json={
@@ -176,7 +176,7 @@ class TestBalance:
 
     @respx.mock
     async def test_async_unauth_raises_before_http(self) -> None:
-        route = respx.get(f"{BASE}/margin/balance").mock(
+        route = respx.get(f"{READ_BASE}/margin/balance").mock(
             return_value=httpx.Response(
                 200, json={"subaccount_balances": [], "settled_funds": "0.0000"}
             )
@@ -194,7 +194,7 @@ class TestBalance:
 class TestRisk:
     @respx.mock
     def test_happy_signed_position_and_nullables(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/risk").mock(
+        respx.get(f"{READ_BASE}/margin/risk").mock(
             return_value=httpx.Response(
                 200,
                 json={
@@ -247,7 +247,7 @@ class TestRisk:
 
     @respx.mock
     def test_edge_null_leverage_empty_positions(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/risk").mock(
+        respx.get(f"{READ_BASE}/margin/risk").mock(
             return_value=httpx.Response(
                 200,
                 json={
@@ -266,7 +266,7 @@ class TestRisk:
     def test_null_positions_array_tolerated(self, perps_client: PerpsClient) -> None:
         # #407: Kalshi may send JSON null for a spec-required array; NullableList
         # coerces it to [] rather than raising ValidationError.
-        respx.get(f"{BASE}/margin/risk").mock(
+        respx.get(f"{READ_BASE}/margin/risk").mock(
             return_value=httpx.Response(
                 200,
                 json={
@@ -280,13 +280,13 @@ class TestRisk:
 
     @respx.mock
     def test_server_error_maps(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/risk").mock(return_value=httpx.Response(500))
+        respx.get(f"{READ_BASE}/margin/risk").mock(return_value=httpx.Response(500))
         with pytest.raises(KalshiServerError):
             perps_client.margin.risk()
 
     @respx.mock
     def test_unauthenticated_raises_before_http(self) -> None:
-        route = respx.get(f"{BASE}/margin/risk").mock(
+        route = respx.get(f"{READ_BASE}/margin/risk").mock(
             return_value=httpx.Response(
                 200,
                 json={
@@ -304,7 +304,7 @@ class TestRisk:
 
     @respx.mock
     async def test_async_happy(self, async_perps_client: AsyncPerpsClient) -> None:
-        respx.get(f"{BASE}/margin/risk").mock(
+        respx.get(f"{READ_BASE}/margin/risk").mock(
             return_value=httpx.Response(
                 200,
                 json={
@@ -326,7 +326,7 @@ class TestRisk:
 class TestNotionalRiskLimit:
     @respx.mock
     def test_happy(self, perps_client: PerpsClient) -> None:
-        route = respx.get(f"{BASE}/margin/notional_risk_limit").mock(
+        route = respx.get(f"{READ_BASE}/margin/notional_risk_limit").mock(
             return_value=httpx.Response(
                 200,
                 json={
@@ -356,7 +356,7 @@ class TestNotionalRiskLimit:
 
     @respx.mock
     def test_edge_empty_override_map(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/notional_risk_limit").mock(
+        respx.get(f"{READ_BASE}/margin/notional_risk_limit").mock(
             return_value=httpx.Response(
                 200,
                 json={
@@ -375,7 +375,7 @@ class TestNotionalRiskLimit:
 
     @respx.mock
     def test_server_401_maps(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/notional_risk_limit").mock(
+        respx.get(f"{READ_BASE}/margin/notional_risk_limit").mock(
             return_value=httpx.Response(401, json={"error": {"code": "unauthorized"}})
         )
         with pytest.raises(Exception):  # noqa: B017 — mapped SDK auth error
@@ -383,7 +383,7 @@ class TestNotionalRiskLimit:
 
     @respx.mock
     def test_unauthenticated_raises_before_http(self) -> None:
-        route = respx.get(f"{BASE}/margin/notional_risk_limit").mock(
+        route = respx.get(f"{READ_BASE}/margin/notional_risk_limit").mock(
             return_value=httpx.Response(
                 200,
                 json={
@@ -402,7 +402,7 @@ class TestNotionalRiskLimit:
 
     @respx.mock
     async def test_async_happy(self, async_perps_client: AsyncPerpsClient) -> None:
-        respx.get(f"{BASE}/margin/notional_risk_limit").mock(
+        respx.get(f"{READ_BASE}/margin/notional_risk_limit").mock(
             return_value=httpx.Response(
                 200,
                 json={
@@ -424,7 +424,7 @@ class TestNotionalRiskLimit:
 class TestFeeTiers:
     @respx.mock
     def test_happy(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/fee_tiers").mock(
+        respx.get(f"{READ_BASE}/margin/fee_tiers").mock(
             return_value=httpx.Response(
                 200,
                 json={
@@ -441,7 +441,7 @@ class TestFeeTiers:
 
     @respx.mock
     def test_edge_empty_maps(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/fee_tiers").mock(
+        respx.get(f"{READ_BASE}/margin/fee_tiers").mock(
             return_value=httpx.Response(
                 200, json={"maker_fee_rates": {}, "taker_fee_rates": {}}
             )
@@ -452,7 +452,7 @@ class TestFeeTiers:
 
     @respx.mock
     def test_server_401_maps(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/fee_tiers").mock(
+        respx.get(f"{READ_BASE}/margin/fee_tiers").mock(
             return_value=httpx.Response(401, json={"error": {"code": "unauthorized"}})
         )
         with pytest.raises(Exception):  # noqa: B017 — mapped SDK auth error
@@ -460,7 +460,7 @@ class TestFeeTiers:
 
     @respx.mock
     def test_unauthenticated_raises_before_http(self) -> None:
-        route = respx.get(f"{BASE}/margin/fee_tiers").mock(
+        route = respx.get(f"{READ_BASE}/margin/fee_tiers").mock(
             return_value=httpx.Response(200, json={"maker_fee_rates": {}, "taker_fee_rates": {}})
         )
         client = PerpsClient(config=PerpsConfig.demo())
@@ -471,7 +471,7 @@ class TestFeeTiers:
 
     @respx.mock
     async def test_async_happy(self, async_perps_client: AsyncPerpsClient) -> None:
-        respx.get(f"{BASE}/margin/fee_tiers").mock(
+        respx.get(f"{READ_BASE}/margin/fee_tiers").mock(
             return_value=httpx.Response(
                 200,
                 json={"maker_fee_rates": {"X": 0.001}, "taker_fee_rates": {"X": 0.002}},
@@ -485,7 +485,7 @@ class TestFeeTiers:
 class TestFeeTierRates:
     @respx.mock
     def test_happy(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/fee_tier_rates").mock(
+        respx.get(f"{READ_BASE}/margin/fee_tier_rates").mock(
             return_value=httpx.Response(
                 200,
                 json={
@@ -510,14 +510,14 @@ class TestFeeTierRates:
 
     @respx.mock
     def test_empty(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/fee_tier_rates").mock(
+        respx.get(f"{READ_BASE}/margin/fee_tier_rates").mock(
             return_value=httpx.Response(200, json={"fee_tier_rates": []})
         )
         assert perps_client.margin.fee_tier_rates().fee_tier_rates == []
 
     @respx.mock
     def test_unauthenticated_raises_before_http(self) -> None:
-        route = respx.get(f"{BASE}/margin/fee_tier_rates").mock(
+        route = respx.get(f"{READ_BASE}/margin/fee_tier_rates").mock(
             return_value=httpx.Response(200, json={"fee_tier_rates": []})
         )
         client = PerpsClient(config=PerpsConfig.demo())
@@ -528,7 +528,7 @@ class TestFeeTierRates:
 
     @respx.mock
     async def test_async_happy(self, async_perps_client: AsyncPerpsClient) -> None:
-        respx.get(f"{BASE}/margin/fee_tier_rates").mock(
+        respx.get(f"{READ_BASE}/margin/fee_tier_rates").mock(
             return_value=httpx.Response(
                 200,
                 json={
@@ -553,7 +553,7 @@ class TestApiLimits:
 
     @respx.mock
     def test_happy(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/account/limits/perps").mock(
+        respx.get(f"{READ_BASE}/account/limits/perps").mock(
             return_value=httpx.Response(
                 200,
                 json={
@@ -578,7 +578,7 @@ class TestApiLimits:
 
     @respx.mock
     def test_null_grants_coerced(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/account/limits/perps").mock(
+        respx.get(f"{READ_BASE}/account/limits/perps").mock(
             return_value=httpx.Response(
                 200,
                 json={
@@ -593,7 +593,7 @@ class TestApiLimits:
 
     @respx.mock
     def test_unauthenticated_raises_before_http(self) -> None:
-        route = respx.get(f"{BASE}/account/limits/perps").mock(
+        route = respx.get(f"{READ_BASE}/account/limits/perps").mock(
             return_value=httpx.Response(200, json={})
         )
         client = PerpsClient(config=PerpsConfig.demo())
@@ -604,7 +604,7 @@ class TestApiLimits:
 
     @respx.mock
     async def test_async_happy(self, async_perps_client: AsyncPerpsClient) -> None:
-        respx.get(f"{BASE}/account/limits/perps").mock(
+        respx.get(f"{READ_BASE}/account/limits/perps").mock(
             return_value=httpx.Response(
                 200,
                 json={
@@ -644,7 +644,7 @@ def _cash_notice() -> dict[str, object]:
 class TestCorporateActions:
     @respx.mock
     def test_happy_cash_dividend(self, perps_client: PerpsClient) -> None:
-        route = respx.get(f"{BASE}/margin/corporate_actions").mock(
+        route = respx.get(f"{READ_BASE}/margin/corporate_actions").mock(
             return_value=httpx.Response(200, json={"corporate_actions": [_cash_notice()]})
         )
         resp = perps_client.margin.corporate_actions()
@@ -671,7 +671,7 @@ class TestCorporateActions:
 
     @respx.mock
     def test_filters_sent_as_query_params(self, perps_client: PerpsClient) -> None:
-        route = respx.get(f"{BASE}/margin/corporate_actions").mock(
+        route = respx.get(f"{READ_BASE}/margin/corporate_actions").mock(
             return_value=httpx.Response(200, json={"corporate_actions": []})
         )
         perps_client.margin.corporate_actions(
@@ -684,14 +684,14 @@ class TestCorporateActions:
 
     @respx.mock
     def test_empty_list(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/corporate_actions").mock(
+        respx.get(f"{READ_BASE}/margin/corporate_actions").mock(
             return_value=httpx.Response(200, json={"corporate_actions": []})
         )
         assert perps_client.margin.corporate_actions().corporate_actions == []
 
     @respx.mock
     def test_cancelled_notice_without_terms(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/corporate_actions").mock(
+        respx.get(f"{READ_BASE}/margin/corporate_actions").mock(
             return_value=httpx.Response(
                 200,
                 json={
@@ -718,7 +718,7 @@ class TestCorporateActions:
 
     @respx.mock
     def test_split_final_settlement_and_ticker_change(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/corporate_actions").mock(
+        respx.get(f"{READ_BASE}/margin/corporate_actions").mock(
             return_value=httpx.Response(
                 200,
                 json={
@@ -785,14 +785,14 @@ class TestCorporateActions:
 
     @respx.mock
     def test_null_array_coerced_to_empty(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/corporate_actions").mock(
+        respx.get(f"{READ_BASE}/margin/corporate_actions").mock(
             return_value=httpx.Response(200, json={"corporate_actions": None})
         )
         assert perps_client.margin.corporate_actions().corporate_actions == []
 
     @respx.mock
     def test_missing_required_key_raises(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/corporate_actions").mock(
+        respx.get(f"{READ_BASE}/margin/corporate_actions").mock(
             return_value=httpx.Response(200, json={})
         )
         with pytest.raises(ValidationError):
@@ -800,7 +800,7 @@ class TestCorporateActions:
 
     @respx.mock
     def test_error_400_maps(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/corporate_actions").mock(
+        respx.get(f"{READ_BASE}/margin/corporate_actions").mock(
             return_value=httpx.Response(400, json={"error": {"code": "bad_request"}})
         )
         with pytest.raises(KalshiValidationError):
@@ -808,7 +808,7 @@ class TestCorporateActions:
 
     @respx.mock
     def test_error_500_maps(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/corporate_actions").mock(
+        respx.get(f"{READ_BASE}/margin/corporate_actions").mock(
             return_value=httpx.Response(500)
         )
         with pytest.raises(KalshiServerError):
@@ -816,7 +816,7 @@ class TestCorporateActions:
 
     @respx.mock
     def test_unauthenticated_does_not_raise(self) -> None:
-        route = respx.get(f"{BASE}/margin/corporate_actions").mock(
+        route = respx.get(f"{READ_BASE}/margin/corporate_actions").mock(
             return_value=httpx.Response(200, json={"corporate_actions": []})
         )
         client = PerpsClient(config=PerpsConfig.demo())
@@ -827,7 +827,7 @@ class TestCorporateActions:
 
     @respx.mock
     async def test_async_happy(self, async_perps_client: AsyncPerpsClient) -> None:
-        respx.get(f"{BASE}/margin/corporate_actions").mock(
+        respx.get(f"{READ_BASE}/margin/corporate_actions").mock(
             return_value=httpx.Response(200, json={"corporate_actions": [_cash_notice()]})
         )
         resp = await async_perps_client.margin.corporate_actions()
@@ -839,7 +839,7 @@ class TestCorporateActions:
     async def test_async_filters_and_cancelled(
         self, async_perps_client: AsyncPerpsClient
     ) -> None:
-        route = respx.get(f"{BASE}/margin/corporate_actions").mock(
+        route = respx.get(f"{READ_BASE}/margin/corporate_actions").mock(
             return_value=httpx.Response(
                 200,
                 json={
@@ -865,7 +865,7 @@ class TestCorporateActions:
 
     @respx.mock
     async def test_async_error_400(self, async_perps_client: AsyncPerpsClient) -> None:
-        respx.get(f"{BASE}/margin/corporate_actions").mock(
+        respx.get(f"{READ_BASE}/margin/corporate_actions").mock(
             return_value=httpx.Response(400, json={"error": {"code": "bad_request"}})
         )
         with pytest.raises(KalshiValidationError):
@@ -874,7 +874,7 @@ class TestCorporateActions:
 
     @respx.mock
     async def test_async_error_500(self, async_perps_client: AsyncPerpsClient) -> None:
-        respx.get(f"{BASE}/margin/corporate_actions").mock(
+        respx.get(f"{READ_BASE}/margin/corporate_actions").mock(
             return_value=httpx.Response(500)
         )
         with pytest.raises(KalshiServerError):
@@ -996,7 +996,7 @@ class TestCorporateActionHaltFields:
                 "reopen_time": "2026-10-15T14:30:00Z",
             }
         )
-        respx.get(f"{BASE}/margin/corporate_actions").mock(
+        respx.get(f"{READ_BASE}/margin/corporate_actions").mock(
             return_value=httpx.Response(200, json={"corporate_actions": [notice]})
         )
         action = perps_client.margin.corporate_actions().corporate_actions[0]
@@ -1031,7 +1031,7 @@ class TestCorporateActionPaymentHistory:
     def test_happy_path_serializes_dates_and_optionals(
         self, perps_client: PerpsClient
     ) -> None:
-        route = respx.get(f"{BASE}/margin/corporate_action_payment_history").mock(
+        route = respx.get(f"{READ_BASE}/margin/corporate_action_payment_history").mock(
             return_value=httpx.Response(
                 200, json={"payment_history": [_payment_entry()]}
             )
@@ -1067,7 +1067,7 @@ class TestCorporateActionPaymentHistory:
     def test_str_dates_and_optional_params_omitted(
         self, perps_client: PerpsClient
     ) -> None:
-        route = respx.get(f"{BASE}/margin/corporate_action_payment_history").mock(
+        route = respx.get(f"{READ_BASE}/margin/corporate_action_payment_history").mock(
             return_value=httpx.Response(200, json={"payment_history": []})
         )
         perps_client.margin.corporate_action_payment_history(
@@ -1084,7 +1084,7 @@ class TestCorporateActionPaymentHistory:
     def test_null_payment_history_coerced_to_empty(
         self, perps_client: PerpsClient
     ) -> None:
-        respx.get(f"{BASE}/margin/corporate_action_payment_history").mock(
+        respx.get(f"{READ_BASE}/margin/corporate_action_payment_history").mock(
             return_value=httpx.Response(200, json={"payment_history": None})
         )
         resp = perps_client.margin.corporate_action_payment_history(
@@ -1097,7 +1097,7 @@ class TestCorporateActionPaymentHistory:
     def test_negative_payment_amount_and_null_subaccount(
         self, perps_client: PerpsClient
     ) -> None:
-        respx.get(f"{BASE}/margin/corporate_action_payment_history").mock(
+        respx.get(f"{READ_BASE}/margin/corporate_action_payment_history").mock(
             return_value=httpx.Response(
                 200,
                 json={
@@ -1134,7 +1134,7 @@ class TestCorporateActionPaymentHistory:
 
     @respx.mock
     def test_unauthenticated_raises_before_http(self) -> None:
-        route = respx.get(f"{BASE}/margin/corporate_action_payment_history").mock(
+        route = respx.get(f"{READ_BASE}/margin/corporate_action_payment_history").mock(
             return_value=httpx.Response(200, json={"payment_history": []})
         )
         client = PerpsClient(config=PerpsConfig.demo())
@@ -1148,7 +1148,7 @@ class TestCorporateActionPaymentHistory:
 
     @respx.mock
     def test_error_401_maps(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/corporate_action_payment_history").mock(
+        respx.get(f"{READ_BASE}/margin/corporate_action_payment_history").mock(
             return_value=httpx.Response(401, json={"error": {"code": "unauthorized"}})
         )
         with pytest.raises(KalshiAuthError):
@@ -1159,7 +1159,7 @@ class TestCorporateActionPaymentHistory:
 
     @respx.mock
     def test_error_400_maps(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/corporate_action_payment_history").mock(
+        respx.get(f"{READ_BASE}/margin/corporate_action_payment_history").mock(
             return_value=httpx.Response(400, json={"error": {"code": "bad_request"}})
         )
         with pytest.raises(KalshiValidationError):
@@ -1172,7 +1172,7 @@ class TestCorporateActionPaymentHistory:
     async def test_async_happy_and_optionals_omitted(
         self, async_perps_client: AsyncPerpsClient
     ) -> None:
-        route = respx.get(f"{BASE}/margin/corporate_action_payment_history").mock(
+        route = respx.get(f"{READ_BASE}/margin/corporate_action_payment_history").mock(
             return_value=httpx.Response(
                 200,
                 json={
@@ -1197,7 +1197,7 @@ class TestCorporateActionPaymentHistory:
 
     @respx.mock
     async def test_async_error_401(self, async_perps_client: AsyncPerpsClient) -> None:
-        respx.get(f"{BASE}/margin/corporate_action_payment_history").mock(
+        respx.get(f"{READ_BASE}/margin/corporate_action_payment_history").mock(
             return_value=httpx.Response(401, json={"error": {"code": "unauthorized"}})
         )
         with pytest.raises(KalshiAuthError):
@@ -1214,19 +1214,19 @@ class TestCorporateActionPaymentHistory:
 class TestPerpsBaseUrl:
     @respx.mock
     def test_prod_base_url_matched(self, test_auth) -> None:  # type: ignore[no-untyped-def]
-        prod = "https://external-api.kalshi.com/trade-api/v2"
-        route = respx.get(f"{prod}/margin/fee_tiers").mock(
+        prod_read = "https://external-api-read.kalshi.com/trade-api/v2"
+        route = respx.get(f"{prod_read}/margin/fee_tiers").mock(
             return_value=httpx.Response(200, json={"maker_fee_rates": {}, "taker_fee_rates": {}})
         )
         client = PerpsClient(auth=test_auth, config=PerpsConfig.production())
         client.margin.fee_tiers()
         assert route.called
-        assert str(route.calls.last.request.url) == f"{prod}/margin/fee_tiers"
+        assert str(route.calls.last.request.url) == f"{prod_read}/margin/fee_tiers"
         client.close()
 
     @respx.mock
     def test_additive_field_tolerated(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/fee_tiers").mock(
+        respx.get(f"{READ_BASE}/margin/fee_tiers").mock(
             return_value=httpx.Response(
                 200,
                 json={

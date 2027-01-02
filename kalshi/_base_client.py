@@ -195,6 +195,25 @@ def _would_exceed_budget(start: float, delay: float, total_timeout: float | None
 
 
 
+def _assert_read_base_url(read_base_url: str | None, base_path: str) -> None:
+    """Both hosts share the trading path; a mismatch would sign a different URL."""
+    if read_base_url is None:
+        return
+    read_path = urlparse(read_base_url).path
+    if read_path != base_path:
+        raise ValueError(
+            "read_base_url path must equal the trading base path "
+            f"({base_path!r}); got {read_path!r}"
+        )
+
+
+def _httpx_url(read_base_url: str | None, method_upper: str, path: str) -> str:
+    """Absolute read-host URL for GET when configured; otherwise the relative path."""
+    if read_base_url is not None and method_upper == "GET":
+        return read_base_url + path
+    return path
+
+
 def _assert_no_auth_headers(h: Mapping[str, str] | None) -> None:
     """Reject caller-supplied ``KALSHI-ACCESS-*`` keys (case-insensitive).
 
@@ -244,11 +263,14 @@ class SyncTransport:
         config: KalshiConfig,
         *,
         transport: httpx.BaseTransport | None = None,
+        read_base_url: str | None = None,
     ) -> None:
         self._auth = auth
         self._config = config
         # Cached once: base_url is immutable on a frozen KalshiConfig.
         self._base_path = urlparse(config.base_url).path
+        _assert_read_base_url(read_base_url, self._base_path)
+        self._read_base_url = read_base_url
         # #341: extra_headers merged per-request via _ci_merge; attaching here would duplicate it.
         client_kwargs: dict[str, Any] = {
             "base_url": config.base_url,
@@ -300,6 +322,9 @@ class SyncTransport:
         method_upper = method.upper()
         # Sign with path-only (not full URL). Kalshi expects: /trade-api/v2/endpoint
         sign_path = self._base_path + path
+        # GET on a configured read host uses an absolute URL; other methods
+        # keep the relative path against config.base_url.
+        request_url = _httpx_url(self._read_base_url, method_upper, path)
         last_error: KalshiError | None = None
         # #193: wall-clock budget across the whole request including retries.
         start = time.monotonic()
@@ -336,7 +361,7 @@ class SyncTransport:
             try:
                 response = self._client.request(
                     method=method_upper,
-                    url=path,
+                    url=request_url,
                     params=params,
                     json=json,
                     content=content,
@@ -489,11 +514,14 @@ class AsyncTransport:
         config: KalshiConfig,
         *,
         transport: httpx.AsyncBaseTransport | None = None,
+        read_base_url: str | None = None,
     ) -> None:
         self._auth = auth
         self._config = config
         # Cached once: base_url is immutable on a frozen KalshiConfig.
         self._base_path = urlparse(config.base_url).path
+        _assert_read_base_url(read_base_url, self._base_path)
+        self._read_base_url = read_base_url
         # #341: extra_headers merged per-request via _ci_merge; attaching here would duplicate it.
         client_kwargs: dict[str, Any] = {
             "base_url": config.base_url,
@@ -540,6 +568,9 @@ class AsyncTransport:
         method_upper = method.upper()
         # Sign with path-only (not full URL). Kalshi expects: /trade-api/v2/endpoint
         sign_path = self._base_path + path
+        # GET on a configured read host uses an absolute URL; other methods
+        # keep the relative path against config.base_url.
+        request_url = _httpx_url(self._read_base_url, method_upper, path)
         last_error: KalshiError | None = None
         # #193: wall-clock budget across the whole request including retries.
         start = time.monotonic()
@@ -578,7 +609,7 @@ class AsyncTransport:
             try:
                 response = await self._client.request(
                     method=method_upper,
-                    url=path,
+                    url=request_url,
                     params=params,
                     json=json,
                     content=content,

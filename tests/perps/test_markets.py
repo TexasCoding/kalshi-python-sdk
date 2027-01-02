@@ -31,7 +31,7 @@ from kalshi.perps.models.markets import (
     PriceDistributionHistorical,
 )
 
-BASE = "https://external-api.demo.kalshi.co/trade-api/v2"
+READ_BASE = "https://external-api-read.demo.kalshi.co/trade-api/v2"
 
 
 def _market_dict(**overrides: object) -> dict[str, object]:
@@ -103,7 +103,7 @@ def _candle_dict(**overrides: object) -> dict[str, object]:
 class TestList:
     @respx.mock
     def test_happy(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/markets").mock(
+        respx.get(f"{READ_BASE}/margin/markets").mock(
             return_value=httpx.Response(200, json={"markets": [_market_dict()]})
         )
         markets = perps_client.markets.list()
@@ -160,7 +160,7 @@ class TestList:
 
     @respx.mock
     def test_bid_ask_size_fp_parsed(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/markets").mock(
+        respx.get(f"{READ_BASE}/margin/markets").mock(
             return_value=httpx.Response(
                 200,
                 json={"markets": [_market_dict(bid_size_fp="10.00", ask_size_fp="12.50")]},
@@ -372,7 +372,7 @@ class TestList:
 
     @respx.mock
     def test_status_filter(self, perps_client: PerpsClient) -> None:
-        route = respx.get(f"{BASE}/margin/markets").mock(
+        route = respx.get(f"{READ_BASE}/margin/markets").mock(
             return_value=httpx.Response(200, json={"markets": []})
         )
         perps_client.markets.list(status="active")
@@ -380,7 +380,7 @@ class TestList:
 
     @respx.mock
     def test_tickers_omitted_when_unset(self, perps_client: PerpsClient) -> None:
-        route = respx.get(f"{BASE}/margin/markets").mock(
+        route = respx.get(f"{READ_BASE}/margin/markets").mock(
             return_value=httpx.Response(200, json={"markets": []})
         )
         perps_client.markets.list()
@@ -388,7 +388,7 @@ class TestList:
 
     @respx.mock
     def test_tickers_comma_joined(self, perps_client: PerpsClient) -> None:
-        route = respx.get(f"{BASE}/margin/markets").mock(
+        route = respx.get(f"{READ_BASE}/margin/markets").mock(
             return_value=httpx.Response(200, json={"markets": []})
         )
         perps_client.markets.list(tickers=["BTC-PERP", "ETH-PERP"])
@@ -398,7 +398,7 @@ class TestList:
 
     @respx.mock
     def test_tickers_empty_list_drops_param(self, perps_client: PerpsClient) -> None:
-        route = respx.get(f"{BASE}/margin/markets").mock(
+        route = respx.get(f"{READ_BASE}/margin/markets").mock(
             return_value=httpx.Response(200, json={"markets": []})
         )
         perps_client.markets.list(tickers=[])
@@ -418,7 +418,7 @@ class TestList:
 
     @respx.mock
     def test_list_sends_finalized_status(self, perps_client: PerpsClient) -> None:
-        route = respx.get(f"{BASE}/margin/markets").mock(
+        route = respx.get(f"{READ_BASE}/margin/markets").mock(
             return_value=httpx.Response(200, json={"markets": []})
         )
         perps_client.markets.list(status="finalized")
@@ -426,7 +426,7 @@ class TestList:
 
     @respx.mock
     def test_null_leverage_and_missing_optionals(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/markets").mock(
+        respx.get(f"{READ_BASE}/margin/markets").mock(
             return_value=httpx.Response(
                 200,
                 json={
@@ -468,7 +468,7 @@ class TestList:
 
     @respx.mock
     def test_empty_list(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/markets").mock(
+        respx.get(f"{READ_BASE}/margin/markets").mock(
             return_value=httpx.Response(200, json={"markets": []})
         )
         assert perps_client.markets.list() == []
@@ -478,7 +478,7 @@ class TestList:
         # `markets` is spec-required: a MISSING key hard-fails (surfacing drift),
         # while a NULL array coerces to [] via NullableList (Kalshi's
         # empty-as-null convention; matches the prediction-API envelopes).
-        route = respx.get(f"{BASE}/margin/markets")
+        route = respx.get(f"{READ_BASE}/margin/markets")
         route.mock(return_value=httpx.Response(200, json={}))
         with pytest.raises(ValidationError):
             perps_client.markets.list()
@@ -487,13 +487,13 @@ class TestList:
 
     @respx.mock
     def test_server_error_maps(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/markets").mock(return_value=httpx.Response(500))
+        respx.get(f"{READ_BASE}/margin/markets").mock(return_value=httpx.Response(500))
         with pytest.raises(KalshiServerError):
             perps_client.markets.list()
 
     @respx.mock
     def test_public_no_auth_required(self) -> None:
-        route = respx.get(f"{BASE}/margin/markets").mock(
+        route = respx.get(f"{READ_BASE}/margin/markets").mock(
             return_value=httpx.Response(200, json={"markets": [_market_dict()]})
         )
         client = PerpsClient(config=PerpsConfig.demo())
@@ -504,7 +504,7 @@ class TestList:
 
     @respx.mock
     async def test_async(self, async_perps_client: AsyncPerpsClient) -> None:
-        respx.get(f"{BASE}/margin/markets").mock(
+        respx.get(f"{READ_BASE}/margin/markets").mock(
             return_value=httpx.Response(200, json={"markets": [_market_dict(ticker="SOL-PERP")]})
         )
         markets = await async_perps_client.markets.list()
@@ -515,7 +515,7 @@ class TestList:
     async def test_async_tickers_comma_joined(
         self, async_perps_client: AsyncPerpsClient
     ) -> None:
-        route = respx.get(f"{BASE}/margin/markets").mock(
+        route = respx.get(f"{READ_BASE}/margin/markets").mock(
             return_value=httpx.Response(200, json={"markets": []})
         )
         await async_perps_client.markets.list(tickers=["BTC-PERP", "ETH-PERP"])
@@ -528,7 +528,7 @@ class TestList:
     async def test_async_tickers_omitted_when_unset(
         self, async_perps_client: AsyncPerpsClient
     ) -> None:
-        route = respx.get(f"{BASE}/margin/markets").mock(
+        route = respx.get(f"{READ_BASE}/margin/markets").mock(
             return_value=httpx.Response(200, json={"markets": []})
         )
         await async_perps_client.markets.list()
@@ -549,7 +549,7 @@ class TestList:
 class TestGet:
     @respx.mock
     def test_happy_wrapped(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/markets/BTC-PERP").mock(
+        respx.get(f"{READ_BASE}/margin/markets/BTC-PERP").mock(
             return_value=httpx.Response(200, json={"market": _market_dict()})
         )
         m = perps_client.markets.get("BTC-PERP")
@@ -559,7 +559,7 @@ class TestGet:
 
     @respx.mock
     def test_happy_bare_fallback(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/markets/BTC-PERP").mock(
+        respx.get(f"{READ_BASE}/margin/markets/BTC-PERP").mock(
             return_value=httpx.Response(200, json=_market_dict())
         )
         m = perps_client.markets.get("BTC-PERP")
@@ -567,21 +567,21 @@ class TestGet:
 
     @respx.mock
     def test_not_found_maps(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/markets/NOPE").mock(return_value=httpx.Response(404))
+        respx.get(f"{READ_BASE}/margin/markets/NOPE").mock(return_value=httpx.Response(404))
         with pytest.raises(KalshiNotFoundError):
             perps_client.markets.get("NOPE")
 
     @respx.mock
     def test_not_found_single_call(self, perps_client: PerpsClient) -> None:
         # 404 is non-retryable; GET only retries on 429/502/503/504.
-        route = respx.get(f"{BASE}/margin/markets/NOPE").mock(return_value=httpx.Response(404))
+        route = respx.get(f"{READ_BASE}/margin/markets/NOPE").mock(return_value=httpx.Response(404))
         with pytest.raises(KalshiNotFoundError):
             perps_client.markets.get("NOPE")
         assert route.call_count == 1
 
     @respx.mock
     async def test_async(self, async_perps_client: AsyncPerpsClient) -> None:
-        respx.get(f"{BASE}/margin/markets/BTC-PERP").mock(
+        respx.get(f"{READ_BASE}/margin/markets/BTC-PERP").mock(
             return_value=httpx.Response(200, json={"market": _market_dict()})
         )
         m = await async_perps_client.markets.get("BTC-PERP")
@@ -595,7 +595,7 @@ class TestGet:
 class TestOrderbook:
     @respx.mock
     def test_happy(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/markets/BTC-PERP/orderbook").mock(
+        respx.get(f"{READ_BASE}/margin/markets/BTC-PERP/orderbook").mock(
             return_value=httpx.Response(
                 200,
                 json={
@@ -617,7 +617,7 @@ class TestOrderbook:
 
     @respx.mock
     def test_params(self, perps_client: PerpsClient) -> None:
-        route = respx.get(f"{BASE}/margin/markets/BTC-PERP/orderbook").mock(
+        route = respx.get(f"{READ_BASE}/margin/markets/BTC-PERP/orderbook").mock(
             return_value=httpx.Response(200, json={"orderbook": {"bids": [], "asks": []}})
         )
         perps_client.markets.orderbook("BTC-PERP", depth=10, aggregation_tick_size="0.10")
@@ -627,7 +627,7 @@ class TestOrderbook:
 
     @respx.mock
     def test_null_bids_asks(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/markets/BTC-PERP/orderbook").mock(
+        respx.get(f"{READ_BASE}/margin/markets/BTC-PERP/orderbook").mock(
             return_value=httpx.Response(200, json={"orderbook": {"bids": None, "asks": None}})
         )
         ob = perps_client.markets.orderbook("BTC-PERP")
@@ -636,7 +636,7 @@ class TestOrderbook:
 
     @respx.mock
     def test_missing_bids_asks(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/markets/BTC-PERP/orderbook").mock(
+        respx.get(f"{READ_BASE}/margin/markets/BTC-PERP/orderbook").mock(
             return_value=httpx.Response(200, json={"orderbook": {}})
         )
         ob = perps_client.markets.orderbook("BTC-PERP")
@@ -645,13 +645,13 @@ class TestOrderbook:
 
     @respx.mock
     def test_not_found_maps(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/markets/NOPE/orderbook").mock(return_value=httpx.Response(404))
+        respx.get(f"{READ_BASE}/margin/markets/NOPE/orderbook").mock(return_value=httpx.Response(404))
         with pytest.raises(KalshiNotFoundError):
             perps_client.markets.orderbook("NOPE")
 
     @respx.mock
     async def test_async(self, async_perps_client: AsyncPerpsClient) -> None:
-        respx.get(f"{BASE}/margin/markets/BTC-PERP/orderbook").mock(
+        respx.get(f"{READ_BASE}/margin/markets/BTC-PERP/orderbook").mock(
             return_value=httpx.Response(
                 200, json={"orderbook": {"bids": [["0.1500", "100.00"]], "asks": []}}
             )
@@ -685,7 +685,7 @@ def _bulk_orderbook_item(
 class TestBulkOrderbooks:
     @respx.mock
     def test_happy(self, perps_client: PerpsClient) -> None:
-        route = respx.get(f"{BASE}/margin/markets/orderbooks").mock(
+        route = respx.get(f"{READ_BASE}/margin/markets/orderbooks").mock(
             return_value=httpx.Response(
                 200,
                 json={
@@ -714,7 +714,7 @@ class TestBulkOrderbooks:
 
     @respx.mock
     def test_not_found_maps(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/markets/orderbooks").mock(return_value=httpx.Response(404))
+        respx.get(f"{READ_BASE}/margin/markets/orderbooks").mock(return_value=httpx.Response(404))
         with pytest.raises(KalshiNotFoundError):
             perps_client.markets.bulk_orderbooks(tickers=["NOPE"])
 
@@ -730,7 +730,7 @@ class TestBulkOrderbooks:
     def test_missing_orderbooks_raises_but_null_tolerated(
         self, perps_client: PerpsClient
     ) -> None:
-        route = respx.get(f"{BASE}/margin/markets/orderbooks")
+        route = respx.get(f"{READ_BASE}/margin/markets/orderbooks")
         route.mock(return_value=httpx.Response(200, json={}))
         with pytest.raises(ValidationError):
             perps_client.markets.bulk_orderbooks(tickers=["BTC-PERP"])
@@ -739,7 +739,7 @@ class TestBulkOrderbooks:
 
     @respx.mock
     def test_item_missing_ticker_raises(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/markets/orderbooks").mock(
+        respx.get(f"{READ_BASE}/margin/markets/orderbooks").mock(
             return_value=httpx.Response(
                 200,
                 json={"orderbooks": [{"orderbook": {"bids": [], "asks": []}}]},
@@ -750,7 +750,7 @@ class TestBulkOrderbooks:
 
     @respx.mock
     def test_null_bids_asks(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/markets/orderbooks").mock(
+        respx.get(f"{READ_BASE}/margin/markets/orderbooks").mock(
             return_value=httpx.Response(
                 200,
                 json={"orderbooks": [_bulk_orderbook_item("BTC-PERP", bids=None, asks=None)]},
@@ -762,7 +762,7 @@ class TestBulkOrderbooks:
 
     @respx.mock
     async def test_async_happy(self, async_perps_client: AsyncPerpsClient) -> None:
-        respx.get(f"{BASE}/margin/markets/orderbooks").mock(
+        respx.get(f"{READ_BASE}/margin/markets/orderbooks").mock(
             return_value=httpx.Response(
                 200, json={"orderbooks": [_bulk_orderbook_item("BTC-PERP")]}
             )
@@ -774,7 +774,7 @@ class TestBulkOrderbooks:
 
     @respx.mock
     async def test_async_not_found(self, async_perps_client: AsyncPerpsClient) -> None:
-        respx.get(f"{BASE}/margin/markets/orderbooks").mock(return_value=httpx.Response(404))
+        respx.get(f"{READ_BASE}/margin/markets/orderbooks").mock(return_value=httpx.Response(404))
         with pytest.raises(KalshiNotFoundError):
             await async_perps_client.markets.bulk_orderbooks(tickers=["NOPE"])
         await async_perps_client.close()
@@ -792,7 +792,7 @@ class TestBulkOrderbooks:
 class TestCandlesticks:
     @respx.mock
     def test_happy(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/markets/BTC-PERP/candlesticks").mock(
+        respx.get(f"{READ_BASE}/margin/markets/BTC-PERP/candlesticks").mock(
             return_value=httpx.Response(
                 200, json={"ticker": "BTC-PERP", "candlesticks": [_candle_dict()]}
             )
@@ -820,7 +820,7 @@ class TestCandlesticks:
 
     @respx.mock
     def test_all_null_trade_prices(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/markets/BTC-PERP/candlesticks").mock(
+        respx.get(f"{READ_BASE}/margin/markets/BTC-PERP/candlesticks").mock(
             return_value=httpx.Response(
                 200,
                 json={
@@ -897,7 +897,7 @@ class TestCandlesticks:
     def test_missing_ticker_or_candlesticks_raises(self, perps_client: PerpsClient) -> None:
         # #404: both `ticker` and `candlesticks` are spec-required on this
         # response — the envelope validates the previously-discarded `ticker`.
-        route = respx.get(f"{BASE}/margin/markets/BTC-PERP/candlesticks")
+        route = respx.get(f"{READ_BASE}/margin/markets/BTC-PERP/candlesticks")
         route.mock(return_value=httpx.Response(200, json={"candlesticks": []}))  # no ticker
         with pytest.raises(ValidationError):
             perps_client.markets.candlesticks("BTC-PERP", start_ts=1, end_ts=2, period_interval=1)
@@ -915,7 +915,7 @@ class TestCandlesticks:
 
     @respx.mock
     def test_required_and_optional_params(self, perps_client: PerpsClient) -> None:
-        route = respx.get(f"{BASE}/margin/markets/BTC-PERP/candlesticks").mock(
+        route = respx.get(f"{READ_BASE}/margin/markets/BTC-PERP/candlesticks").mock(
             return_value=httpx.Response(200, json={"ticker": "BTC-PERP", "candlesticks": []})
         )
         perps_client.markets.candlesticks(
@@ -933,7 +933,7 @@ class TestCandlesticks:
 
     @respx.mock
     def test_include_latest_omitted_by_default(self, perps_client: PerpsClient) -> None:
-        route = respx.get(f"{BASE}/margin/markets/BTC-PERP/candlesticks").mock(
+        route = respx.get(f"{READ_BASE}/margin/markets/BTC-PERP/candlesticks").mock(
             return_value=httpx.Response(200, json={"ticker": "BTC-PERP", "candlesticks": []})
         )
         perps_client.markets.candlesticks("BTC-PERP", start_ts=1, end_ts=2, period_interval=1)
@@ -941,7 +941,7 @@ class TestCandlesticks:
 
     @respx.mock
     def test_not_found_maps(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/markets/NOPE/candlesticks").mock(return_value=httpx.Response(404))
+        respx.get(f"{READ_BASE}/margin/markets/NOPE/candlesticks").mock(return_value=httpx.Response(404))
         with pytest.raises(KalshiNotFoundError):
             perps_client.markets.candlesticks("NOPE", start_ts=1, end_ts=2, period_interval=1)
 
@@ -949,7 +949,7 @@ class TestCandlesticks:
     def test_invalid_period_interval_server_rejected(self, perps_client: PerpsClient) -> None:
         # The client passes period_interval through; the server rejects bad
         # values with a 400 which surfaces as a mapped SDK error.
-        respx.get(f"{BASE}/margin/markets/BTC-PERP/candlesticks").mock(
+        respx.get(f"{READ_BASE}/margin/markets/BTC-PERP/candlesticks").mock(
             return_value=httpx.Response(400, json={"error": {"code": "invalid_parameter"}})
         )
         with pytest.raises(Exception):  # noqa: B017 — mapped SDK validation error
@@ -957,7 +957,7 @@ class TestCandlesticks:
 
     @respx.mock
     async def test_async(self, async_perps_client: AsyncPerpsClient) -> None:
-        respx.get(f"{BASE}/margin/markets/BTC-PERP/candlesticks").mock(
+        respx.get(f"{READ_BASE}/margin/markets/BTC-PERP/candlesticks").mock(
             return_value=httpx.Response(
                 200, json={"ticker": "BTC-PERP", "candlesticks": [_candle_dict()]}
             )
@@ -972,7 +972,7 @@ class TestCandlesticks:
 class TestSchedules:
     @respx.mock
     def test_parses_holiday_map(self, perps_client: PerpsClient) -> None:
-        route = respx.get(f"{BASE}/margin/markets/schedules").mock(
+        route = respx.get(f"{READ_BASE}/margin/markets/schedules").mock(
             return_value=httpx.Response(
                 200,
                 json={
@@ -1000,7 +1000,7 @@ class TestSchedules:
 
     @respx.mock
     def test_parses_cron_schedule(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/markets/schedules").mock(
+        respx.get(f"{READ_BASE}/margin/markets/schedules").mock(
             return_value=httpx.Response(
                 200,
                 json={
@@ -1059,13 +1059,13 @@ class TestSchedules:
 
     @respx.mock
     def test_not_found(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/markets/schedules").mock(return_value=httpx.Response(404))
+        respx.get(f"{READ_BASE}/margin/markets/schedules").mock(return_value=httpx.Response(404))
         with pytest.raises(KalshiNotFoundError):
             perps_client.markets.schedules(tickers=["NOPE"])
 
     @respx.mock
     def test_unauthenticated_reaches_wire(self) -> None:
-        route = respx.get(f"{BASE}/margin/markets/schedules").mock(
+        route = respx.get(f"{READ_BASE}/margin/markets/schedules").mock(
             return_value=httpx.Response(200, json={})
         )
         client = PerpsClient(config=PerpsConfig.demo())
@@ -1075,7 +1075,7 @@ class TestSchedules:
 
     @respx.mock
     async def test_async(self, async_perps_client: AsyncPerpsClient) -> None:
-        respx.get(f"{BASE}/margin/markets/schedules").mock(
+        respx.get(f"{READ_BASE}/margin/markets/schedules").mock(
             return_value=httpx.Response(
                 200,
                 json={

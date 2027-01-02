@@ -26,6 +26,7 @@ from kalshi.perps.models.orders import (
 )
 
 BASE = "https://external-api.demo.kalshi.co/trade-api/v2"
+READ_BASE = "https://external-api-read.demo.kalshi.co/trade-api/v2"
 
 _CREATE_RESP = {"order_id": "ord-9", "fill_count": "0.00", "remaining_count": "100.00"}
 _CANCEL_RESP = {"order_id": "ord-1", "reduced_by": "100.00"}
@@ -485,7 +486,7 @@ def _qparams(route: respx.Route) -> dict[str, str]:
 class TestFcmRiskControlsQuery:
     @respx.mock
     def test_get_sends_swap_and_preserves_filters(self, perps_client: PerpsClient) -> None:
-        route = respx.get(f"{BASE}/margin/fcm/subtraders/risk_controls").mock(
+        route = respx.get(f"{READ_BASE}/margin/fcm/subtraders/risk_controls").mock(
             return_value=httpx.Response(200, json=_EMPTY_RISK)
         )
         perps_client.fcm.risk_controls(
@@ -501,7 +502,7 @@ class TestFcmRiskControlsQuery:
 
     @respx.mock
     def test_get_explicit_future_sent(self, perps_client: PerpsClient) -> None:
-        route = respx.get(f"{BASE}/margin/fcm/subtraders/risk_controls").mock(
+        route = respx.get(f"{READ_BASE}/margin/fcm/subtraders/risk_controls").mock(
             return_value=httpx.Response(200, json=_EMPTY_RISK)
         )
         perps_client.fcm.risk_controls(subtrader_id="user_desk1", instrument_type="future")
@@ -509,7 +510,7 @@ class TestFcmRiskControlsQuery:
 
     @respx.mock
     def test_get_omitted_and_none_not_sent(self, perps_client: PerpsClient) -> None:
-        route = respx.get(f"{BASE}/margin/fcm/subtraders/risk_controls").mock(
+        route = respx.get(f"{READ_BASE}/margin/fcm/subtraders/risk_controls").mock(
             return_value=httpx.Response(200, json=_EMPTY_RISK)
         )
         perps_client.fcm.risk_controls(subtrader_id="user_desk1")
@@ -588,7 +589,7 @@ class TestFcmRiskControlsQuery:
 
     @respx.mock
     def test_get_400_invalid_parameters(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/fcm/subtraders/risk_controls").mock(
+        respx.get(f"{READ_BASE}/margin/fcm/subtraders/risk_controls").mock(
             return_value=httpx.Response(
                 400, json={"error": {"code": "invalid_parameters"}}
             )
@@ -600,7 +601,7 @@ class TestFcmRiskControlsQuery:
 
     @respx.mock
     async def test_async_get_put_delete(self, async_perps_client: AsyncPerpsClient) -> None:
-        get = respx.get(f"{BASE}/margin/fcm/subtraders/risk_controls").mock(
+        get = respx.get(f"{READ_BASE}/margin/fcm/subtraders/risk_controls").mock(
             return_value=httpx.Response(200, json=_EMPTY_RISK)
         )
         put = respx.put(f"{BASE}/margin/fcm/subtraders/risk_controls").mock(
@@ -721,7 +722,7 @@ class TestFcmNotionalRiskLimitQuery:
 class TestFcmImCapQuery:
     @respx.mock
     def test_get_sends_swap(self, perps_client: PerpsClient) -> None:
-        route = respx.get(f"{BASE}/margin/fcm/im_cap").mock(
+        route = respx.get(f"{READ_BASE}/margin/fcm/im_cap").mock(
             return_value=httpx.Response(200, json={"im_cap": "1.0000"})
         )
         perps_client.fcm.get_im_cap(instrument_type="swap")
@@ -729,7 +730,7 @@ class TestFcmImCapQuery:
 
     @respx.mock
     def test_get_omitted_and_none_not_sent(self, perps_client: PerpsClient) -> None:
-        route = respx.get(f"{BASE}/margin/fcm/im_cap").mock(
+        route = respx.get(f"{READ_BASE}/margin/fcm/im_cap").mock(
             return_value=httpx.Response(200, json={})
         )
         perps_client.fcm.get_im_cap()
@@ -776,7 +777,7 @@ class TestFcmImCapQuery:
 
     @respx.mock
     def test_get_400_invalid_parameters(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/fcm/im_cap").mock(
+        respx.get(f"{READ_BASE}/margin/fcm/im_cap").mock(
             return_value=httpx.Response(
                 400, json={"error": {"code": "invalid_parameters"}}
             )
@@ -786,7 +787,7 @@ class TestFcmImCapQuery:
 
     @respx.mock
     async def test_async_get_put_delete(self, async_perps_client: AsyncPerpsClient) -> None:
-        get = respx.get(f"{BASE}/margin/fcm/im_cap").mock(
+        get = respx.get(f"{READ_BASE}/margin/fcm/im_cap").mock(
             return_value=httpx.Response(200, json={})
         )
         put = respx.put(f"{BASE}/margin/fcm/im_cap").mock(
@@ -809,7 +810,7 @@ class TestFcmImCapQuery:
 class TestMarginBalanceQuery:
     @respx.mock
     def test_sends_swap_and_preserves_flag(self, perps_client: PerpsClient) -> None:
-        route = respx.get(f"{BASE}/margin/balance").mock(
+        route = respx.get(f"{READ_BASE}/margin/balance").mock(
             return_value=httpx.Response(200, json=_EMPTY_BALANCE)
         )
         perps_client.margin.balance(
@@ -820,7 +821,7 @@ class TestMarginBalanceQuery:
 
     @respx.mock
     def test_explicit_future_sent(self, perps_client: PerpsClient) -> None:
-        route = respx.get(f"{BASE}/margin/balance").mock(
+        route = respx.get(f"{READ_BASE}/margin/balance").mock(
             return_value=httpx.Response(200, json=_EMPTY_BALANCE)
         )
         perps_client.margin.balance(instrument_type="future")
@@ -829,7 +830,7 @@ class TestMarginBalanceQuery:
 
     @respx.mock
     def test_omitted_and_none_not_sent(self, perps_client: PerpsClient) -> None:
-        route = respx.get(f"{BASE}/margin/balance").mock(
+        route = respx.get(f"{READ_BASE}/margin/balance").mock(
             return_value=httpx.Response(200, json=_EMPTY_BALANCE)
         )
         perps_client.margin.balance()
@@ -839,7 +840,7 @@ class TestMarginBalanceQuery:
 
     @respx.mock
     def test_400_invalid_parameters(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/balance").mock(
+        respx.get(f"{READ_BASE}/margin/balance").mock(
             return_value=httpx.Response(
                 400, json={"error": {"code": "invalid_parameters"}}
             )
@@ -849,7 +850,7 @@ class TestMarginBalanceQuery:
 
     @respx.mock
     async def test_async_sends_swap(self, async_perps_client: AsyncPerpsClient) -> None:
-        route = respx.get(f"{BASE}/margin/balance").mock(
+        route = respx.get(f"{READ_BASE}/margin/balance").mock(
             return_value=httpx.Response(200, json=_EMPTY_BALANCE)
         )
         await async_perps_client.margin.balance(instrument_type="swap")
@@ -860,7 +861,7 @@ class TestMarginBalanceQuery:
 class TestMarginNotionalRiskLimitQuery:
     @respx.mock
     def test_sends_swap(self, perps_client: PerpsClient) -> None:
-        route = respx.get(f"{BASE}/margin/notional_risk_limit").mock(
+        route = respx.get(f"{READ_BASE}/margin/notional_risk_limit").mock(
             return_value=httpx.Response(200, json=_EMPTY_NOTIONAL)
         )
         perps_client.margin.notional_risk_limit(instrument_type="swap")
@@ -868,7 +869,7 @@ class TestMarginNotionalRiskLimitQuery:
 
     @respx.mock
     def test_explicit_future_sent(self, perps_client: PerpsClient) -> None:
-        route = respx.get(f"{BASE}/margin/notional_risk_limit").mock(
+        route = respx.get(f"{READ_BASE}/margin/notional_risk_limit").mock(
             return_value=httpx.Response(200, json=_EMPTY_NOTIONAL)
         )
         perps_client.margin.notional_risk_limit(instrument_type="future")
@@ -876,7 +877,7 @@ class TestMarginNotionalRiskLimitQuery:
 
     @respx.mock
     def test_omitted_and_none_not_sent(self, perps_client: PerpsClient) -> None:
-        route = respx.get(f"{BASE}/margin/notional_risk_limit").mock(
+        route = respx.get(f"{READ_BASE}/margin/notional_risk_limit").mock(
             return_value=httpx.Response(200, json=_EMPTY_NOTIONAL)
         )
         perps_client.margin.notional_risk_limit()
@@ -886,7 +887,7 @@ class TestMarginNotionalRiskLimitQuery:
 
     @respx.mock
     def test_400_invalid_parameters(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/notional_risk_limit").mock(
+        respx.get(f"{READ_BASE}/margin/notional_risk_limit").mock(
             return_value=httpx.Response(
                 400, json={"error": {"code": "invalid_parameters"}}
             )
@@ -896,7 +897,7 @@ class TestMarginNotionalRiskLimitQuery:
 
     @respx.mock
     async def test_async_sends_swap(self, async_perps_client: AsyncPerpsClient) -> None:
-        route = respx.get(f"{BASE}/margin/notional_risk_limit").mock(
+        route = respx.get(f"{READ_BASE}/margin/notional_risk_limit").mock(
             return_value=httpx.Response(200, json=_EMPTY_NOTIONAL)
         )
         await async_perps_client.margin.notional_risk_limit(instrument_type="swap")

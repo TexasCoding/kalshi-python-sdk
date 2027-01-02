@@ -8,7 +8,8 @@ Reconciles nightly spec drift (#612, #619) and weekly spec syncs (#615,
 #618). **Breaking** for callers that omit `price` on
 `AmendOrderV2Request`, `AmendMarginOrderRequest`, or
 `perps.orders.amend(..., price=...)`. See `docs/migration.md`. Synced
-OpenAPI / AsyncAPI / perps specs.
+OpenAPI / AsyncAPI / perps specs. Fixes perps REST GET routing to the
+new read hosts (#618).
 
 ### Breaking Changes
 
@@ -125,6 +126,20 @@ OpenAPI / AsyncAPI / perps specs.
   the latest change included in each delta and can decrease between
   deltas. Follow `seq` for delivery order.
 
+### Fixed
+
+- Perps REST **GET** requests now go to Kalshi's read hosts:
+  `external-api-read.kalshi.com` (production) and
+  `external-api-read.demo.kalshi.co` (demo), with the same
+  `/trade-api/v2` path. The trading hosts started returning HTTP 410
+  `read_endpoint_moved` for GETs on demo. POST, PUT, and DELETE stay on
+  `external-api.kalshi.com` / `external-api.demo.kalshi.co`.
+  Production and demo never cross. A custom `base_url` (localhost, a
+  proxy, `allow_unknown_host`) keeps GET on that host. New
+  `PerpsConfig.read_base_url` property and
+  `PERPS_PRODUCTION_READ_BASE_URL` / `PERPS_DEMO_READ_BASE_URL`
+  constants. Signing is unchanged, and redirects are still not followed.
+
 ### Docs
 
 - Amend `price` is required on V2 and perps; `monthly_statement`
@@ -148,6 +163,7 @@ OpenAPI / AsyncAPI / perps specs.
   meaning of `paid_out`.
 - Core and perps WS RFC3339 microsecond timestamps; conflated perps
   orderbook-delta `ts` / `ts_ms` semantics.
+- Perps REST host table: GET uses the `external-api-read` hosts.
 
 ## 22.25.0 — 2026-12-16
 

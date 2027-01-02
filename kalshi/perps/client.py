@@ -151,7 +151,12 @@ class PerpsClient:
                 config_kwargs["max_retries"] = max_retries
             self._config = PerpsConfig(**config_kwargs)  # type: ignore[arg-type]
 
-        self._transport = SyncTransport(self._auth, self._config, transport=transport)
+        self._transport = SyncTransport(
+            self._auth,
+            self._config,
+            transport=transport,
+            read_base_url=self._config.read_base_url,
+        )
         self.exchange = PerpsExchangeResource(self._transport)
         self.markets = PerpsMarketsResource(self._transport)
         self.orders = MarginOrdersResource(self._transport)

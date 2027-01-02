@@ -25,6 +25,9 @@ from kalshi.config import KalshiConfig
 PERPS_PRODUCTION_BASE_URL = "https://external-api.kalshi.com/trade-api/v2"
 PERPS_DEMO_BASE_URL = "https://external-api.demo.kalshi.co/trade-api/v2"
 
+PERPS_PRODUCTION_READ_BASE_URL = "https://external-api-read.kalshi.com/trade-api/v2"
+PERPS_DEMO_READ_BASE_URL = "https://external-api-read.demo.kalshi.co/trade-api/v2"
+
 PERPS_PRODUCTION_WS_URL = "wss://external-api-margin-ws.kalshi.com/trade-api/ws/v2/margin"
 PERPS_DEMO_WS_URL = "wss://external-api-margin-ws.demo.kalshi.co/trade-api/ws/v2/margin"
 
@@ -61,6 +64,12 @@ class PerpsConfig(KalshiConfig):
     The ``allow_unknown_host`` escape hatch (and the process-wide
     ``KALSHI_PERPS_ALLOW_UNKNOWN_HOST=1`` env var) relaxes the host check for
     mock servers / proxies, exactly mirroring the prediction-API config.
+
+    GET requests against the canonical production and demo trading hosts are
+    routed to the matching read host (``external-api-read.kalshi.com`` /
+    ``external-api-read.demo.kalshi.co``); see :attr:`read_base_url`. POST,
+    PUT, and DELETE stay on :attr:`base_url`. Custom ``base_url`` values
+    (localhost, proxies, ``allow_unknown_host``) keep GET on that host.
     """
 
     base_url: str = PERPS_PRODUCTION_BASE_URL  # trailing slash stripped automatically
@@ -201,6 +210,36 @@ class PerpsConfig(KalshiConfig):
                 host,
                 sorted(known_hosts),
             )
+
+    @property
+    def read_base_url(self) -> str | None:
+        """Read-API base URL used for GET, or ``None``.
+
+        Canonical production maps only to :data:`PERPS_PRODUCTION_READ_BASE_URL`
+        and canonical demo only to :data:`PERPS_DEMO_READ_BASE_URL`, and only
+        when ``base_url`` is https, has hostname
+        ``external-api.kalshi.com`` / ``external-api.demo.kalshi.co``, has no
+        explicit port, and has path ``/trade-api/v2``. Every other
+        ``base_url`` (localhost, proxies, mock servers, ``allow_unknown_host``)
+        returns ``None``.
+        """
+        parsed = urlparse(self.base_url)
+        if parsed.scheme.lower() != "https":
+            return None
+        if parsed.port is not None:
+            return None
+        if parsed.path != "/trade-api/v2":
+            return None
+        if parsed.username is not None or parsed.password is not None:
+            return None
+        if parsed.query or parsed.fragment:
+            return None
+        host = (parsed.hostname or "").lower()
+        if host == "external-api.kalshi.com":
+            return PERPS_PRODUCTION_READ_BASE_URL
+        if host == "external-api.demo.kalshi.co":
+            return PERPS_DEMO_READ_BASE_URL
+        return None
 
     @classmethod
     def production(cls, **kwargs: object) -> PerpsConfig:

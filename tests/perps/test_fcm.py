@@ -30,6 +30,7 @@ from kalshi.perps.models.fcm import (
 )
 
 BASE = "https://external-api.demo.kalshi.co/trade-api/v2"
+READ_BASE = "https://external-api-read.demo.kalshi.co/trade-api/v2"
 
 
 class TestCreateMarginFCMSubtraderRequest:
@@ -209,7 +210,7 @@ class TestUpdateFCMSubtraderRiskControlsRequest:
 class TestFcmRiskControls:
     @respx.mock
     def test_get_risk_controls(self, perps_client: PerpsClient) -> None:
-        route = respx.get(f"{BASE}/margin/fcm/subtraders/risk_controls").mock(
+        route = respx.get(f"{READ_BASE}/margin/fcm/subtraders/risk_controls").mock(
             return_value=httpx.Response(
                 200,
                 json={
@@ -249,7 +250,7 @@ class TestFcmRiskControls:
 
     @respx.mock
     def test_get_risk_controls_filters_market(self, perps_client: PerpsClient) -> None:
-        route = respx.get(f"{BASE}/margin/fcm/subtraders/risk_controls").mock(
+        route = respx.get(f"{READ_BASE}/margin/fcm/subtraders/risk_controls").mock(
             return_value=httpx.Response(200, json={"risk_controls": [], "notional_limits": []})
         )
         perps_client.fcm.risk_controls(subtrader_id="user_desk1", market_ticker="ETH-PERP")
@@ -260,7 +261,7 @@ class TestFcmRiskControls:
 
     @respx.mock
     def test_get_risk_controls_filters_asset_class(self, perps_client: PerpsClient) -> None:
-        route = respx.get(f"{BASE}/margin/fcm/subtraders/risk_controls").mock(
+        route = respx.get(f"{READ_BASE}/margin/fcm/subtraders/risk_controls").mock(
             return_value=httpx.Response(200, json={"risk_controls": [], "notional_limits": []})
         )
         perps_client.fcm.risk_controls(subtrader_id="user_desk1", asset_class="Crypto")
@@ -363,7 +364,7 @@ class TestAsyncFcmRiskControls:
     @respx.mock
     @pytest.mark.asyncio
     async def test_async_roundtrip(self, async_perps_client: AsyncPerpsClient) -> None:
-        respx.get(f"{BASE}/margin/fcm/subtraders/risk_controls").mock(
+        respx.get(f"{READ_BASE}/margin/fcm/subtraders/risk_controls").mock(
             return_value=httpx.Response(
                 200,
                 json={
@@ -537,7 +538,7 @@ class TestGetFCMIMCapResponse:
 class TestFcmImCap:
     @respx.mock
     def test_get(self, perps_client: PerpsClient) -> None:
-        route = respx.get(f"{BASE}/margin/fcm/im_cap").mock(
+        route = respx.get(f"{READ_BASE}/margin/fcm/im_cap").mock(
             return_value=httpx.Response(
                 200,
                 json={"im_cap": "10000000.0000", "current_im": "1312.4500"},
@@ -550,7 +551,7 @@ class TestFcmImCap:
 
     @respx.mock
     def test_get_omitted_fields(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/fcm/im_cap").mock(
+        respx.get(f"{READ_BASE}/margin/fcm/im_cap").mock(
             return_value=httpx.Response(200, json={})
         )
         resp = perps_client.fcm.get_im_cap()
@@ -559,7 +560,7 @@ class TestFcmImCap:
 
     @respx.mock
     def test_get_server_404(self, perps_client: PerpsClient) -> None:
-        respx.get(f"{BASE}/margin/fcm/im_cap").mock(
+        respx.get(f"{READ_BASE}/margin/fcm/im_cap").mock(
             return_value=httpx.Response(404, json={"message": "no margined account"})
         )
         with pytest.raises(Exception):  # noqa: B017 — mapped not-found error
@@ -632,7 +633,7 @@ class TestFcmImCap:
 
     @respx.mock
     async def test_async_roundtrip(self, async_perps_client: AsyncPerpsClient) -> None:
-        get = respx.get(f"{BASE}/margin/fcm/im_cap").mock(
+        get = respx.get(f"{READ_BASE}/margin/fcm/im_cap").mock(
             return_value=httpx.Response(200, json={"im_cap": "5.0000"})
         )
         put = respx.put(f"{BASE}/margin/fcm/im_cap").mock(
