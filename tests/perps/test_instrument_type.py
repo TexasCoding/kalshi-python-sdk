@@ -195,12 +195,12 @@ class TestAmendBody:
             "ord-1",
             ticker="BTC-PERP",
             side="bid",
-            count="80",
+            price="50000", count="80",
             instrument_type="swap",
         )
         body = json.loads(route.calls[0].request.content)
         assert body["instrument_type"] == "swap"
-        assert "price" not in body
+        assert body["price"] == "50000"
 
     @respx.mock
     def test_request_model_sends_swap(self, perps_client: PerpsClient) -> None:
@@ -212,7 +212,7 @@ class TestAmendBody:
             request=AmendMarginOrderRequest(
                 ticker="BTC-PERP",
                 side="bid",
-                count="80",
+                price="50000", count="80",
                 instrument_type="swap",
             ),
         )
@@ -228,7 +228,7 @@ class TestAmendBody:
             "ord-1",
             ticker="BTC-PERP",
             side="bid",
-            count="80",
+            price="50000", count="80",
             instrument_type="future",
         )
         body = json.loads(route.calls[0].request.content)
@@ -239,7 +239,7 @@ class TestAmendBody:
         route = respx.post(f"{BASE}/margin/orders/ord-1/amend").mock(
             return_value=httpx.Response(200, json=_AMEND_RESP)
         )
-        perps_client.orders.amend("ord-1", ticker="BTC-PERP", side="bid", count="80")
+        perps_client.orders.amend("ord-1", ticker="BTC-PERP", side="bid", price="50000", count="80")
         body = json.loads(route.calls[0].request.content)
         assert "instrument_type" not in body
 
@@ -248,7 +248,7 @@ class TestAmendBody:
             AmendMarginOrderRequest(
                 ticker="BTC-PERP",
                 side="bid",
-                count="80",
+                price="50000", count="80",
                 instrument_type="option",  # type: ignore[arg-type]
             )
 
@@ -256,7 +256,7 @@ class TestAmendBody:
         with pytest.raises(TypeError, match="not both"):
             perps_client.orders.amend(
                 "ord-1",
-                request=AmendMarginOrderRequest(ticker="BTC-PERP", side="bid", count="80"),
+                request=AmendMarginOrderRequest(ticker="BTC-PERP", side="bid", price="50000", count="80"),
                 instrument_type="swap",
             )
 
