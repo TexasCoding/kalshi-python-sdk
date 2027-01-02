@@ -376,8 +376,8 @@ class OrdersResource(SyncResource):
         **query** parameter while ``exchange_index`` lives in the request
         **body** (on ``AmendOrderV2Request``). The asymmetry mirrors the
         spec exactly — do not move ``exchange_index`` into ``params``.
-        Omit ``price`` on the request to keep the resting price. For an
-        expiry-only amend, omit ``price`` and send the current total count.
+        ``price`` is required; send the current price to keep it. For an
+        expiry-only amend, send the current price and total count.
         """
         self._require_auth()
         params = _params(subaccount=subaccount)
@@ -706,8 +706,8 @@ class AsyncOrdersResource(AsyncResource):
         **query** parameter while ``exchange_index`` lives in the request
         **body** (on ``AmendOrderV2Request``). The asymmetry mirrors the
         spec exactly — do not move ``exchange_index`` into ``params``.
-        Omit ``price`` on the request to keep the resting price. For an
-        expiry-only amend, omit ``price`` and send the current total count.
+        ``price`` is required; send the current price to keep it. For an
+        expiry-only amend, send the current price and total count.
         """
         self._require_auth()
         params = _params(subaccount=subaccount)

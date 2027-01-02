@@ -1967,7 +1967,7 @@ class TestEstimateMaintenanceMargin:
 
 class TestMarginReportMonthlyStatement:
     def test_parses_monthly_statement(self) -> None:
-        report = MarginReport.model_validate(_report(report_type="monthly_statement"))
+        report = MarginReport.model_validate(_report("monthly_statement"))
         assert report.report_type == "monthly_statement"
 
 

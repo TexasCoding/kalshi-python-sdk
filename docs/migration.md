@@ -1,5 +1,41 @@
 # Migration
 
+## v22.x → v23.0.0
+
+Reconciles spec drift (Closes #612). **Breaking** for callers of
+`AmendOrderV2Request`, `AmendMarginOrderRequest`, and
+`perps.orders.amend(..., price=...)` that omit `price`.
+
+### Request model field changes
+
+- **`AmendOrderV2Request.price`** — required. Send both `price` and
+  `count` on every amend, even when one or both stay the same. Send the
+  current price to keep it. For an expiry-only amend, send the current
+  price and total count.
+
+- **`AmendMarginOrderRequest.price`** and
+  **`perps.orders.amend(..., price=...)`** — required, same semantics.
+
+```python
+# Before:
+# AmendOrderV2Request(
+#     ticker="MKT-A",
+#     side="bid",
+#     count=Decimal("10"),
+# )
+
+# After:
+AmendOrderV2Request(
+    ticker="MKT-A",
+    side="bid",
+    price=Decimal("0.55"),  # send the current price to keep it
+    count=Decimal("10"),
+)
+```
+
+See the [changelog](https://github.com/TexasCoding/kalshi-python-sdk/blob/main/CHANGELOG.md)
+for the full list.
+
 ## v21.1.0 → v22.0.0
 
 Reconciles perps spec drift (Closes #540). **Breaking** for constructors

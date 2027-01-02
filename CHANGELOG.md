@@ -2,12 +2,28 @@
 
 All notable changes to kalshi-sdk will be documented in this file.
 
-## Unreleased
+## 23.0.0 — 2027-01-02
 
-Additive spec drift. No breaking changes. No version bump.
+Reconciles nightly spec drift (#612, #619) and weekly spec syncs (#615,
+#618). **Breaking** for callers that omit `price` on
+`AmendOrderV2Request`, `AmendMarginOrderRequest`, or
+`perps.orders.amend(..., price=...)`. See `docs/migration.md`. Synced
+OpenAPI / AsyncAPI / perps specs.
+
+### Breaking Changes
+
+- Core **`AmendOrderV2Request.price`** is required. Send both `price`
+  and `count` on every amend, even when one or both stay the same. Send
+  the current price to keep it. For an expiry-only amend, send the
+  current price and total count.
+- Perps **`AmendMarginOrderRequest.price`** and
+  **`perps.orders.amend(..., price=...)`** are required (same
+  semantics).
 
 ### Added
 
+- Klear **`MarginReportTypeLiteral`** `"monthly_statement"` — PDF
+  statement for the calendar month, dated at the month's last day.
 - Perps **`MarginTrade.is_auction_trade`** (`bool | None`). Spec-required;
   kept optional so older payloads still parse. True when the trade came
   from a market's opening auction.
@@ -16,7 +32,6 @@ Additive spec drift. No breaking changes. No version bump.
   so older payloads still parse. Each **`GuarantyFundPoolBalance`** has
   `instrument_type` (`"future"` / `"swap"`), `amount_centicents`, and
   nullable `updated_ts` (null for a pool you have not funded).
-- Klear **`MarginReport.report_type`** value **`"monthly_statement"`**.
 - Perps WS **`auction`** channel: `PerpsChannel.AUCTION`,
   `subscribe_auction(tickers=...)`, **`MarginIndicativeOpeningPriceMessage`**
   (indicative opening price; price omitted and `count` `"0.00"` when there
@@ -69,7 +84,6 @@ Additive spec drift. No breaking changes. No version bump.
   preserved as empty maps, distinct from `None`. Swaps history returns
   an empty map. The USD entry includes the futures cash shown in the
   top-level fields; count it only once.
-
 - Perps WS `MarginExchangeStatusPayload.instrument_type`
   (`"future"` / `"swap"`). Track trading and exchange status separately
   per instrument type for futures and swaps. Spec-required; kept optional
@@ -113,6 +127,8 @@ Additive spec drift. No breaking changes. No version bump.
 
 ### Docs
 
+- Amend `price` is required on V2 and perps; `monthly_statement`
+  report type. See `docs/migration.md`.
 - Perps trades `is_auction_trade`; Klear guaranty-fund `pools` and
   monthly statements; WS `auction` channel.
 - Perps optional `instrument_type` (`"future"` default / `"swap"` for
@@ -127,7 +143,6 @@ Additive spec drift. No breaking changes. No version bump.
 - RFQ batch dynamic limits (at least 2 children, up to 120 from at most
   7 legs; server 400 `invalid_parameters` when above the limits in
   force) and list-page first-batch exception for >100 child RFQs.
-
 - Eligible self-clearing member transfers between Predictions and Perps;
   liquidity incentive daily reward pools from January 1, 2027, and the
   meaning of `paid_out`.
