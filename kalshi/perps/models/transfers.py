@@ -38,8 +38,11 @@ ExchangeInstanceLiteral = Literal["event_contract", "margined"]
 class IntraExchangeInstanceTransferRequest(BaseModel):
     """Body for ``POST /portfolio/intra_exchange_instance_transfer``.
 
-    Moves funds between your Predictions and Perps accounts; not available
-    to FCM members or self-clearing members. ``amount`` is **centicents**
+    Moves funds between your Predictions and Perps accounts. Eligible
+    self-clearing members can transfer whole cents between Predictions
+    shard 0 and their USD futures settlement balance. Use the primary
+    account on both sides and specify the amount in centicents, in
+    multiples of 100. ``amount`` is **centicents**
     (integer, ``int64``) — not dollars.
     Shard fields default to ``0`` (only ``0`` is currently supported); because
     the body is serialized with ``exclude_none=True`` (not ``exclude_defaults``),

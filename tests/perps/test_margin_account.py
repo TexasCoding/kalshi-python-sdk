@@ -25,7 +25,13 @@ from kalshi.errors import (
     KalshiValidationError,
 )
 from kalshi.perps import AsyncPerpsClient, PerpsClient, PerpsConfig
-from kalshi.perps.models.margin_account import MarginRiskPosition, MarginSubaccountBalance
+from kalshi.perps.models.margin_account import (
+    MarginCorporateAction,
+    MarginCorporateActionCashTerms,
+    MarginCorporateActionSplitTerms,
+    MarginRiskPosition,
+    MarginSubaccountBalance,
+)
 
 BASE = "https://external-api.demo.kalshi.co/trade-api/v2"
 
@@ -874,6 +880,131 @@ class TestCorporateActions:
         with pytest.raises(KalshiServerError):
             await async_perps_client.margin.corporate_actions()
         await async_perps_client.close()
+
+
+class TestCorporateActionHaltFields:
+    def test_cash_terms_parse_halt_fields(self) -> None:
+        terms = MarginCorporateActionCashTerms.model_validate(
+            {
+                "cash_per_share": "0.2500",
+                "cash_per_contract": "25.0000",
+                "ex_date": "2026-10-14",
+                "adjust_mark_price": True,
+                "halts_trading": True,
+                "halt_time": "2026-10-15T00:00:00Z",
+                "reopen_time": "2026-10-15T14:30:00Z",
+            }
+        )
+        assert terms.adjust_mark_price is True
+        assert terms.halts_trading is True
+        assert isinstance(terms.halt_time, datetime)
+        assert terms.halt_time.tzinfo is not None
+        assert isinstance(terms.reopen_time, datetime)
+        assert terms.reopen_time.tzinfo is not None
+
+    def test_older_cash_payload_omits_halt_fields(self) -> None:
+        terms = MarginCorporateActionCashTerms.model_validate(
+            {
+                "cash_per_share": "0.2500",
+                "cash_per_contract": "25.0000",
+                "ex_date": "2026-10-14",
+            }
+        )
+        assert terms.adjust_mark_price is None
+        assert terms.halts_trading is None
+        assert terms.halt_time is None
+        assert terms.reopen_time is None
+
+    def test_false_halts_trading_preserved(self) -> None:
+        cash = MarginCorporateActionCashTerms.model_validate(
+            {"adjust_mark_price": False, "halts_trading": False}
+        )
+        assert cash.adjust_mark_price is False
+        assert cash.halts_trading is False
+        split = MarginCorporateActionSplitTerms.model_validate({"halts_trading": False})
+        assert split.halts_trading is False
+
+    def test_split_terms_parse_halt_fields(self) -> None:
+        terms = MarginCorporateActionSplitTerms.model_validate(
+            {
+                "ratio_old": "1",
+                "ratio_new": "4",
+                "ex_date": "2026-10-03",
+                "halts_trading": True,
+                "halt_time": "2026-10-03T00:00:00Z",
+                "reopen_time": "2026-10-03T14:30:00Z",
+            }
+        )
+        assert terms.halts_trading is True
+        assert isinstance(terms.halt_time, datetime)
+        assert isinstance(terms.reopen_time, datetime)
+
+    def test_legacy_lapsed_still_parses(self) -> None:
+        action = MarginCorporateAction.model_validate(
+            {
+                "id": "ca-lapsed",
+                "market_id": "44444444-4444-4444-4444-444444444444",
+                "market_ticker": "XYZ-PERP",
+                "type": "final_settlement",
+                "status": "lapsed",
+                "updated_ts": "2026-10-04T00:00:00Z",
+                "execution_time": "2026-10-04T00:00:00Z",
+                "final_settlement": {"reason": "delisting"},
+            }
+        )
+        assert action.status == "lapsed"
+
+    def test_invalid_adjust_mark_price_raises(self) -> None:
+        with pytest.raises(ValidationError):
+            MarginCorporateActionCashTerms.model_validate(
+                {"adjust_mark_price": "not-a-bool"}
+            )
+
+    def test_invalid_halt_time_raises(self) -> None:
+        with pytest.raises(ValidationError):
+            MarginCorporateActionCashTerms.model_validate(
+                {"halt_time": "not-a-datetime"}
+            )
+        with pytest.raises(ValidationError):
+            MarginCorporateActionSplitTerms.model_validate(
+                {"reopen_time": "not-a-datetime"}
+            )
+
+    def test_invalid_status_raises(self) -> None:
+        with pytest.raises(ValidationError):
+            MarginCorporateAction.model_validate(
+                {
+                    "id": "ca-1",
+                    "market_id": "11111111-1111-1111-1111-111111111111",
+                    "market_ticker": "AAPL-PERP",
+                    "type": "cash_dividend",
+                    "status": "expired",
+                    "updated_ts": "2026-10-01T12:00:00Z",
+                }
+            )
+
+    @respx.mock
+    def test_resource_parses_halt_fields(self, perps_client: PerpsClient) -> None:
+        notice = _cash_notice()
+        cash = notice["cash"]
+        assert isinstance(cash, dict)
+        cash.update(
+            {
+                "adjust_mark_price": True,
+                "halts_trading": False,
+                "halt_time": "2026-10-15T00:00:00Z",
+                "reopen_time": "2026-10-15T14:30:00Z",
+            }
+        )
+        respx.get(f"{BASE}/margin/corporate_actions").mock(
+            return_value=httpx.Response(200, json={"corporate_actions": [notice]})
+        )
+        action = perps_client.margin.corporate_actions().corporate_actions[0]
+        assert action.cash is not None
+        assert action.cash.adjust_mark_price is True
+        assert action.cash.halts_trading is False
+        assert action.cash.halt_time is not None
+        assert action.cash.reopen_time is not None
 
 
 # ── corporate_action_payment_history ──────────────────────────────────────────

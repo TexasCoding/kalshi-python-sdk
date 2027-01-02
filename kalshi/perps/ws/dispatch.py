@@ -31,6 +31,10 @@ from typing import Any, Literal
 from pydantic import BaseModel
 
 from kalshi.perps.ws.channels import PerpsSubscriptionManager
+from kalshi.perps.ws.models.auction import (
+    MarginAuctionMessage,
+    MarginIndicativeOpeningPriceMessage,
+)
 from kalshi.perps.ws.models.control import (
     PerpsErrorResponse,
     UnsubscribeCommand,
@@ -55,13 +59,16 @@ logger = logging.getLogger("kalshi.perps.ws")
 # Map envelope ``type`` string -> Pydantic model class (#398). Keyed by the
 # wire ``type``, which differs from the subscribe channel name for the order
 # book (channel ``orderbook_delta`` -> types ``orderbook_snapshot`` +
-# ``orderbook_delta``) and user orders (channel ``user_orders`` -> type
-# ``user_order``).
+# ``orderbook_delta``), user orders (channel ``user_orders`` -> type
+# ``user_order``), and auction (channel ``auction`` -> types
+# ``indicative_opening_price`` + ``auction``).
 MESSAGE_MODELS: dict[str, type[BaseModel]] = {
     "orderbook_snapshot": MarginOrderbookSnapshotMessage,
     "orderbook_delta": MarginOrderbookDeltaMessage,
     "ticker": MarginTickerMessage,
     "trade": MarginTradeMessage,
+    "indicative_opening_price": MarginIndicativeOpeningPriceMessage,
+    "auction": MarginAuctionMessage,
     "fill": MarginFillMessage,
     "user_order": MarginUserOrderMessage,
     "order_group_updates": OrderGroupUpdatesMessage,

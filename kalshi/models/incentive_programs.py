@@ -1,8 +1,13 @@
 """Incentive programs — market-level liquidity/volume reward programs.
 
-Note on ``period_reward``: spec says "Total reward for the period in
-centi-cents". The SDK exposes it as a plain ``int`` (caller converts to
-dollars by dividing by 10 000). Fractional values come through
+Note on ``period_reward``: total reward pool for the whole period in
+centi-cents. A liquidity program that starts at or after January 1, 2027,
+12:00 AM ET splits it into equal daily pools, one for each 24 hours from
+``start_date``. What a day pays out depends on scores and on excluded
+snapshots. ``paid_out`` is true when all payments for the incentive have
+been submitted. The SDK exposes ``period_reward`` as a plain ``int``
+(caller converts to dollars by dividing by 10 000). Fractional values
+come through
 ``target_size_fp`` (``FixedPointCount`` string).
 """
 
@@ -34,6 +39,7 @@ class IncentiveProgram(BaseModel):
     end_date: AwareDatetime
     # Spec: integer (int64), centi-cents. Caller divides by 10000 for dollars.
     period_reward: int
+    # True when all payments for the incentive have been submitted.
     paid_out: bool
     discount_factor_bps: int | None = None
     target_size_fp: FixedPointCount | None = None

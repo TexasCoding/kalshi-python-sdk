@@ -1331,6 +1331,12 @@ class RFQBatchesResource(SyncResource):
         Size the batch via ``contracts`` / ``target_cost``, or set
         ``contracts`` / ``target_cost`` on each :class:`CreateRFQBatchChild`
         in place of the batch-level size.
+
+        A batch has at least 2 child RFQs, and up to 120 drawn from at
+        most 7 distinct legs. The limits in force can be lower and can
+        change at any time; a batch above them gets 400
+        ``invalid_parameters``. The SDK does not enforce these local
+        limits.
         """
         self._require_auth()
         body = _build_create_rfq_batch_body(
@@ -2501,6 +2507,12 @@ class AsyncRFQBatchesResource(AsyncResource):
         Size the batch via ``contracts`` / ``target_cost``, or set
         ``contracts`` / ``target_cost`` on each :class:`CreateRFQBatchChild`
         in place of the batch-level size.
+
+        A batch has at least 2 child RFQs, and up to 120 drawn from at
+        most 7 distinct legs. The limits in force can be lower and can
+        change at any time; a batch above them gets 400
+        ``invalid_parameters``. The SDK does not enforce these local
+        limits.
         """
         self._require_auth()
         body = _build_create_rfq_batch_body(

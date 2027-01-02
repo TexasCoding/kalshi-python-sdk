@@ -74,6 +74,13 @@ them) when the schedule covers the whole series. `ends` is `None` when the sched
 no end. `reward` is centi-cents, the same convention as
 `IncentiveProgram.period_reward`.
 
+`IncentiveProgram.period_reward` is the total reward pool for the whole
+period in centi-cents. A liquidity program that starts at or after
+January 1, 2027, 12:00 AM ET splits it into equal daily pools, one for each
+24 hours from `start_date`. What a day pays out depends on scores and on
+excluded snapshots. `IncentiveProgram.paid_out` is true when all payments
+for the incentive have been submitted.
+
 ## DLP programs
 
 Public listing of the Designated Liquidity Provider program: programs taking

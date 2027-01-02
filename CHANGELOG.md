@@ -2,12 +2,13 @@
 
 All notable changes to kalshi-sdk will be documented in this file.
 
-## 23.0.0 — 2026-12-17
+## 23.0.0 — 2027-01-02
 
-Reconciles nightly spec drift (#612). **Breaking** for callers that omit
-`price` on `AmendOrderV2Request`, `AmendMarginOrderRequest`, or
-`perps.orders.amend(..., price=...)`. Synced OpenAPI 3.41.0 (149
-operations) / AsyncAPI / perps specs.
+Reconciles nightly spec drift (#612, #619) and weekly spec syncs (#615,
+#618). **Breaking** for callers that omit `price` on
+`AmendOrderV2Request`, `AmendMarginOrderRequest`, or
+`perps.orders.amend(..., price=...)`. See `docs/migration.md`. Synced
+OpenAPI / AsyncAPI / perps specs.
 
 ### Breaking Changes
 
@@ -23,11 +24,130 @@ operations) / AsyncAPI / perps specs.
 
 - Klear **`MarginReportTypeLiteral`** `"monthly_statement"` — PDF
   statement for the calendar month, dated at the month's last day.
+- Perps **`MarginTrade.is_auction_trade`** (`bool | None`). Spec-required;
+  kept optional so older payloads still parse. True when the trade came
+  from a market's opening auction.
+- Klear **`GetGuarantyFundBalanceResponse.pools`**
+  (`list[GuarantyFundPoolBalance] | None`). Spec-required; kept optional
+  so older payloads still parse. Each **`GuarantyFundPoolBalance`** has
+  `instrument_type` (`"future"` / `"swap"`), `amount_centicents`, and
+  nullable `updated_ts` (null for a pool you have not funded).
+- Perps WS **`auction`** channel: `PerpsChannel.AUCTION`,
+  `subscribe_auction(tickers=...)`, **`MarginIndicativeOpeningPriceMessage`**
+  (indicative opening price; price omitted and `count` `"0.00"` when there
+  is none) and **`MarginAuctionMessage`** (opening-auction result). Auction
+  trades are not sent on `trade`.
+- Perps **`InstrumentTypeLiteral`** (`"future"` / `"swap"`) and optional
+  **`instrument_type`** on create/decrease/amend order bodies, FCM
+  position-transfer body, cancel query, and order-group create/delete/
+  reset/trigger/update_limit query. `"future"` is the server default
+  (perpetual futures); `"swap"` is required for margin event contracts.
+  Omitted when unset so existing callers are unchanged.
+- Perps optional **`instrument_type`** query param (`"future"` default /
+  `"swap"`) on FCM `risk_controls` / `update_risk_controls` /
+  `delete_risk_controls`, `update_notional_risk_limit` /
+  `delete_notional_risk_limit`, `get_im_cap` / `update_im_cap` /
+  `delete_im_cap`, `margin.balance`, `margin.notional_risk_limit`, and
+  `transfers.create_subaccount`. Sent as a query parameter, not in the
+  request body. Omitted when unset so existing callers are unchanged.
+- Klear **`GetSettlementEstimateByAssetClassResponse.swaps_settlement_balance_centicents`**
+  (`int | None`) and **`swaps_settlement_balance_fp`** (`DollarDecimal | None`).
+  Spec-required; kept optional so older payloads still parse.
+- Klear **`GetSettlementBalanceResponse`**: **`swaps_balance_available_centicents`**,
+  **`swaps_balance_available_fp`**, **`swaps_locked_balance_centicents`**,
+  **`swaps_locked_balance_fp`**. Spec-required; kept optional so older
+  payloads still parse. **`locked_balance_centicents`** /
+  **`locked_balance_fp`** stay optional (spec now marks them required).
+- Klear **`SettlementBalanceHistoryEntry.instrument_type`**
+  (`GuarantyFundInstrumentTypeLiteral | None`; `"future"` / `"swap"`).
+  Spec-required; kept optional so older payloads still parse.
+- Klear **`AssetClassLiteral`** value **`"FX"`**.
+- Perps **`MarginCorporateActionCashTerms`**: **`adjust_mark_price`**,
+  **`halts_trading`** (`bool | None`; spec-required, kept optional so
+  older payloads still parse), **`halt_time`**, **`reopen_time`**
+  (`AwareDatetime | None`; spec-optional). Live production
+  `GET /margin/corporate_actions` on 2026-12-29 returned cash terms
+  without the required halt fields.
+- Perps **`MarginCorporateActionSplitTerms`**: **`halts_trading`**
+  (`bool | None`; spec-required, always true for stock splits when
+  present; kept optional so older payloads still parse), **`halt_time`**,
+  **`reopen_time`**.
+- Klear **`SettlementCollateralBalance`** (`balance_available_fp` /
+  `locked_balance_fp`, required `FixedPointCount` native-unit strings)
+  and **`SettlementCollateralBalanceDelta`** (`balance_delta_fp` /
+  `locked_balance_delta_fp`). Nested on **`collateral_balances`**
+  (`GetSettlementBalanceResponse`,
+  `GetSettlementEstimateByAssetClassResponse`) and
+  **`collateral_balance_deltas`** (`SettlementBalanceHistoryEntry`).
+  Maps keyed by instrument ID. Spec-required; kept optional
+  (`dict | None = None`) so older payloads still parse. Empty maps are
+  preserved as empty maps, distinct from `None`. Swaps history returns
+  an empty map. The USD entry includes the futures cash shown in the
+  top-level fields; count it only once.
+- Perps WS `MarginExchangeStatusPayload.instrument_type`
+  (`"future"` / `"swap"`). Track trading and exchange status separately
+  per instrument type for futures and swaps. Spec-required; kept optional
+  so older messages still parse.
+- Klear `swaps_collateral_balances` on `GetSettlementBalanceResponse`
+  and `GetSettlementEstimateByAssetClassResponse`, and
+  `swaps_collateral_balance_deltas` on `SettlementBalanceHistoryEntry`.
+  Spec-required; kept optional so older payloads still parse.
+- Core WS `TickerPayload.time` (`AwareDatetime | None`) — RFC3339 with
+  microsecond precision. Spec-required; kept optional so older frames
+  still parse. Existing `ts` (integer seconds) and `ts_ms` are unchanged.
+- Perps WS RFC3339 microsecond timestamps: `MarginOrderbookDeltaPayload.ts`,
+  `MarginTickerPayload.time`, and `MarginUserOrderPayload.created_time`
+  (nullable) / `last_update_time` / `expiration_time`. Ticker `time` and
+  user-order `created_time` are spec-required; kept optional so older
+  messages still parse. Millisecond `*_ms` fields are unchanged.
+
+### Changed
+
+- Perps `GET /margin/corporate_actions` returns scheduled notices and
+  notices updated in the last 30 days (was seven). `status` no longer
+  lists `"lapsed"` in the spec; the SDK retains `"lapsed"` on
+  `MarginCorporateActionStatusLiteral` as a legacy value so stored or
+  older notices still parse.
+- Core RFQ batches: OpenAPI `maxItems` was removed from
+  `CreateRFQBatchRequest.children`, `CreateRFQBatchQuoteRequest.quotes`,
+  `AcceptRFQBatchRequest.min_bids`, and
+  `CreateRFQBatchChild.selected_markets`. A batch has at least 2 child
+  RFQs, and up to 120 drawn from at most 7 distinct legs. The limits in
+  force can be lower and can change at any time; a batch above them gets
+  400 `invalid_parameters`. The SDK does not enforce these local limits
+  (including generator-only 247/8 tags). `GET /communications/rfq_batches`
+  returns the first batch in full even if it exceeds 100 child RFQs.
+- Core WS RFC3339 fields on orderbook delta (`ts`), ticker (`time`), and
+  user orders (`created_time`, `last_update_time`, `expiration_time`) are
+  no longer deprecated; they carry microsecond precision. Trade and fill
+  `ts` remain deprecated integer seconds.
+- Perps WS conflated `orderbook_delta`: `ts` and `ts_ms` give the time of
+  the latest change included in each delta and can decrease between
+  deltas. Follow `seq` for delivery order.
 
 ### Docs
 
 - Amend `price` is required on V2 and perps; `monthly_statement`
   report type. See `docs/migration.md`.
+- Perps trades `is_auction_trade`; Klear guaranty-fund `pools` and
+  monthly statements; WS `auction` channel.
+- Perps optional `instrument_type` (`"future"` default / `"swap"` for
+  margin event contracts) on orders create/cancel/decrease/amend, order
+  groups create/delete/reset/trigger/update_limit, and
+  `fcm.transfer_position`; query param on FCM risk_controls /
+  notional_risk_limit / im_cap, `margin.balance` /
+  `margin.notional_risk_limit`, and `transfers.create_subaccount`.
+- Klear swaps settlement-balance fields, history `instrument_type`, and `FX`.
+- Perps corporate-action halt fields, 30-day notice window, and legacy
+  `"lapsed"` status; Klear settlement collateral maps.
+- RFQ batch dynamic limits (at least 2 children, up to 120 from at most
+  7 legs; server 400 `invalid_parameters` when above the limits in
+  force) and list-page first-batch exception for >100 child RFQs.
+- Eligible self-clearing member transfers between Predictions and Perps;
+  liquidity incentive daily reward pools from January 1, 2027, and the
+  meaning of `paid_out`.
+- Core and perps WS RFC3339 microsecond timestamps; conflated perps
+  orderbook-delta `ts` / `ts_ms` semantics.
 
 ## 22.25.0 — 2026-12-16
 

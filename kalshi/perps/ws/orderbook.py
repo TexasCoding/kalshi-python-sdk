@@ -23,8 +23,8 @@ Protocols to stay decoupled from the not-yet-written channel models; once #398
 landed they were swapped for the concrete types.)
 
 Timestamp note: per-level data carries no timestamps; delta envelopes may carry
-``ts_ms`` (epoch-ms ``int``) on #398's payload model — this manager never reads
-it, so the int-typed convention is preserved end to end.
+``ts`` (RFC3339) and ``ts_ms`` (epoch-ms ``int``) — this manager never reads
+them.
 """
 
 from __future__ import annotations

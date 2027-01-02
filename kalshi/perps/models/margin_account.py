@@ -165,14 +165,22 @@ MarginCorporateActionStatusLiteral = Literal[
     "applied",
     "lapsed",
 ]
-"""Spec ``MarginCorporateAction.status`` — public notice status."""
+"""Spec ``MarginCorporateAction.status`` — public notice status.
+
+``lapsed`` is a legacy value no longer listed by the spec; it is retained
+so stored or older notices still parse.
+"""
 
 
 class MarginCorporateActionCashTerms(BaseModel):
     """Terms for ``cash_dividend``, ``special_dividend``, or ``spin_off``.
 
     Spec ``MarginCorporateActionCashTerms``. Omitted for other types and
-    cancelled notices. All properties are optional.
+    cancelled notices. All properties are optional. Spec marks
+    ``adjust_mark_price`` and ``halts_trading`` required; kept optional so
+    older payloads still parse. See PERPS_EXCLUSIONS. ``halt_time`` is
+    omitted when trading continues; ``reopen_time`` is the scheduled
+    reopening when available.
     """
 
     model_config = ConfigDict(extra="allow")
@@ -180,13 +188,23 @@ class MarginCorporateActionCashTerms(BaseModel):
     cash_per_share: DollarDecimal | None = None
     cash_per_contract: DollarDecimal | None = None
     ex_date: date | None = None
+    # Spec-required. Kept optional so older cash terms still parse.
+    adjust_mark_price: bool | None = None
+    # Spec-required. Kept optional so older cash terms still parse.
+    halts_trading: bool | None = None
+    # Scheduled trading halt at execution_time. Omitted when trading continues.
+    halt_time: AwareDatetime | None = None
+    # Scheduled reopening after the halt, when available.
+    reopen_time: AwareDatetime | None = None
 
 
 class MarginCorporateActionSplitTerms(BaseModel):
     """Terms for ``stock_split``.
 
     Spec ``MarginCorporateActionSplitTerms``. Omitted for other types and
-    cancelled notices. All properties are optional.
+    cancelled notices. All properties are optional. Spec marks
+    ``halts_trading`` required (always true for stock splits); kept
+    optional so older payloads still parse. See PERPS_EXCLUSIONS.
     """
 
     model_config = ConfigDict(extra="allow")
@@ -194,6 +212,11 @@ class MarginCorporateActionSplitTerms(BaseModel):
     ratio_old: str | None = None
     ratio_new: str | None = None
     ex_date: date | None = None
+    # Spec-required (always true for stock splits). Kept optional so older
+    # split terms still parse.
+    halts_trading: bool | None = None
+    halt_time: AwareDatetime | None = None
+    reopen_time: AwareDatetime | None = None
 
 
 class MarginCorporateActionFinalSettlementTerms(BaseModel):
@@ -228,9 +251,11 @@ class MarginCorporateActionTickerChangeTerms(BaseModel):
 class MarginCorporateAction(BaseModel):
     """Spec ``MarginCorporateAction`` — a margin corporate action notice.
 
-    Scheduled, applied, and lapsed notices have exactly one terms object
-    matching ``type``. Cancelled notices omit all four terms objects and
-    ``execution_time``.
+    Scheduled and applied notices have exactly one terms object matching
+    ``type``. Cancelled notices omit all four terms objects and
+    ``execution_time``. ``lapsed`` remains on
+    :data:`MarginCorporateActionStatusLiteral` as a legacy value no longer
+    listed by the spec, so stored or older notices still parse.
     """
 
     model_config = ConfigDict(extra="allow")

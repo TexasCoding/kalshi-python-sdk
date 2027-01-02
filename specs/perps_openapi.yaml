@@ -6,9 +6,13 @@ info:
 
 servers:
   - url: https://external-api.kalshi.com/trade-api/v2
-    description: Production perps REST API server
+    description: Production trading (POST, PUT, DELETE). For GET, use https://external-api-read.kalshi.com/trade-api/v2
   - url: https://external-api.demo.kalshi.co/trade-api/v2
-    description: Demo perps REST API server
+    description: Demo trading (POST, PUT, DELETE). For GET, use https://external-api-read.demo.kalshi.co/trade-api/v2
+  - url: https://api.elections.kalshi.com/trade-api/v2
+    description: Production reads and writes
+  - url: https://demo-api.kalshi.co/trade-api/v2
+    description: Demo reads and writes
 
 paths:
   /margin/corporate_actions:
@@ -16,13 +20,13 @@ paths:
       operationId: GetMarginCorporateActions
       summary: Get Margin Corporate Actions
       description: |
-        Returns scheduled notices and notices updated in the last seven days for margin markets.
+        Returns scheduled notices and notices updated in the last 30 days for margin markets.
         Notices are sorted by ex-date ascending (earliest first), with notices without an ex-date last.
         Ties are ordered by updated_ts ascending, then id ascending.
-        Covers cash dividends, special dividends, cash spin-offs, stock splits, final settlements and ticker changes.
-        Each notice identifies its type and has a scheduled, cancelled, applied or lapsed status.
-        Scheduled, applied and lapsed notices include exactly one terms object matching the type:
-        cash, split, final_settlement or ticker_change. Cancelled notices omit all terms and
+        Covers cash dividends, special dividends, cash spin-offs, stock splits, final settlements, and ticker changes.
+        Each notice identifies its type and has a scheduled, cancelled, or applied status.
+        Scheduled and applied notices include exactly one terms object matching the type:
+        cash, split, final_settlement, or ticker_change. Cancelled notices omit all terms and
         execution_time; use the stable notice id to associate a cancellation with an earlier announcement.
         Amounts are US dollar strings. Per-contract amounts are computed by clearing and are
         not recalculated from contract size by this endpoint.
@@ -174,6 +178,7 @@ paths:
           kalshiAccessSignature: []
           kalshiAccessTimestamp: []
       parameters:
+        - $ref: '#/components/parameters/MarginAccountInstrument'
         - name: subtrader_id
           in: query
           required: false
@@ -195,7 +200,7 @@ paths:
           schema:
             type: string
             x-go-type-skip-optional-pointer: true
-            enum: [Crypto, Equities, Metals]
+            enum: [Crypto, Equities, Metals, Indices, Energy, FX]
       responses:
         '200':
           description: Risk controls retrieved successfully
@@ -217,6 +222,8 @@ paths:
       operationId: UpdateFCMSubtraderRiskControls
       summary: Update FCM Subtrader Risk Controls
       description: Sets the initial margin cap for an FCM member's subtrader on the margined exchange.
+      parameters:
+        - $ref: '#/components/parameters/MarginAccountInstrument'
       tags:
         - fcm
       security:
@@ -257,6 +264,7 @@ paths:
           kalshiAccessSignature: []
           kalshiAccessTimestamp: []
       parameters:
+        - $ref: '#/components/parameters/MarginAccountInstrument'
         - name: subtrader_id
           in: query
           required: true
@@ -277,7 +285,7 @@ paths:
           schema:
             type: string
             x-go-type-skip-optional-pointer: true
-            enum: [Crypto, Equities, Metals]
+            enum: [Crypto, Equities, Metals, Indices, Energy, FX]
       responses:
         '200':
           description: Risk controls deleted successfully
@@ -328,7 +336,7 @@ paths:
           with that id has been booked from `source_subtrader_id`, a later request with the same id
           from that subtrader, to any target, books nothing unless the exchange has restarted in
           between. The exchange checks the id only after it re-checks the transfer switch, trading
-          status and both accounts' current risk, so a repeat returns 409 with error code
+          status, and both accounts' current risk, so a repeat returns 409 with error code
           `transfer_already_applied` only when it passes those checks. Otherwise it gets the error
           for the check it failed, such as 400 `insufficient_balance` once the earlier transfer has
           used the error account's margin, or 409 while trading is paused.
@@ -418,6 +426,8 @@ paths:
         above the current Kalshi-set limit is rejected with a 400 naming that ceiling — a larger
         value would never govern. Lowering the limit cancels resting orders until the account is
         back within it, exactly like an administrative lowering.
+      parameters:
+        - $ref: '#/components/parameters/MarginAccountInstrument'
       tags:
         - fcm
       security:
@@ -453,6 +463,8 @@ paths:
         margined exchange. Any limit Kalshi administration has set on the account remains in
         force; clearing the member-set value never cancels resting orders, since it can only
         raise the effective limit.
+      parameters:
+        - $ref: '#/components/parameters/MarginAccountInstrument'
       tags:
         - fcm
       security:
@@ -487,6 +499,8 @@ paths:
           <Note>
           **Rate limit:** 200 tokens per request. See `GET /trade-api/v2/account/endpoint_costs` for current non-default endpoint costs.
           </Note>
+      parameters:
+        - $ref: '#/components/parameters/MarginAccountInstrument'
       tags:
         - fcm
       security:
@@ -521,6 +535,8 @@ paths:
         cancels no order. A cap of zero refuses all new risk. A 500 or a timeout does not say
         whether the cap was set, and Kalshi does not resend the request: read the cap back, and send
         it again only if you still want to replace the value it returns.
+      parameters:
+        - $ref: '#/components/parameters/MarginAccountInstrument'
       tags:
         - fcm
       security:
@@ -562,6 +578,8 @@ paths:
         Orders are then checked as if the account had no cap, and no order is cancelled. A 500 or a
         timeout does not say whether the cap was cleared: read the cap back before sending the
         request again, since a second delete also clears a cap set in between.
+      parameters:
+        - $ref: '#/components/parameters/MarginAccountInstrument'
       tags:
         - fcm
       security:
@@ -801,6 +819,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/OrderIdPath'
         - $ref: '#/components/parameters/SubaccountQueryDefaultPrimary'
+        - $ref: '#/components/parameters/InstrumentTypeQuery'
       responses:
         '200':
           description: Order cancelled successfully
@@ -1365,6 +1384,8 @@ paths:
         account-level limit covers the whole omnibus account: exposure across all client accounts
         is aggregated against it.
         The per-market limit map omits finalized markets and includes temporarily inactive markets with a limit.
+      parameters:
+        - $ref: '#/components/parameters/MarginAccountInstrument'
       tags:
         - risk
       security:
@@ -1406,6 +1427,13 @@ paths:
           kalshiAccessTimestamp: []
         - kalshiOauthAccessToken: []
       parameters:
+        - name: instrument_type
+          in: query
+          required: false
+          description: Instrument for cash, positions, and margin. Defaults to futures.
+          schema:
+            $ref: '#/components/schemas/InstrumentType'
+          x-go-type-skip-optional-pointer: true
         - name: compute_available_balance
           in: query
           required: false
@@ -1650,11 +1678,11 @@ paths:
       operationId: GetMarginPremiumIndex
       summary: Get Premium Index
       description: |
-        Returns an informational per-second premium index for a market, for a window of up to one hour. Each point is the signed fraction by which the impact-price book sat above or below the underlying index at that second, before any time weighting.
+        Returns an informational per-second premium index for a market, for a window of up to one hour. Each point is the signed fraction by which the market sat above or below the underlying index, before any time weighting. Each market funds on bars of one second or longer, and every second of a bar carries that bar's premium: its impact-price book, or for markets that price funding from trades, such as equities, its mark price, against its average index price.
 
         **These values are for informational purposes only and may not exactly match the premium-index values used in actual funding calculations.**
 
-        A second with no measurable premium reports `0` — the book was halted, the underlying was closed, or an input was unavailable. Points are only those recorded, so the response may be sparse or empty for a range that predates the retention period or was never recorded.
+        A bar with no measurable premium reports `0` on each of its seconds — the book was halted, the underlying was closed, an input was unavailable, or, for a market that prices funding from trades, the bar had no qualifying trade. Points are only those recorded, so the response may be sparse or empty for a range that predates the retention period or was never recorded.
 
       tags:
         - funding
@@ -1698,7 +1726,7 @@ paths:
     post:
       operationId: IntraExchangeInstanceTransfer
       summary: Intra Account Transfer
-      description: "Endpoint for transferring funds between your Predictions and Perps accounts. It is not available to FCM members or self-clearing members. Transfers out of the margin balance are refused with HTTP 403 and error code `permission_denied` (details: `margin withdrawals are temporarily disabled during settlement and funding`) from shortly before each scheduled settlement or funding run until that run has been processed, and around a cash corporate action: from shortly before its scheduled execution time, including while it is still awaiting approval, until it has been processed and the obligations it creates are no longer outstanding. The details text is the same in each case. Retry with a backoff until the transfer is accepted."
+      description: "Endpoint for transferring funds between your Predictions and Perps accounts. Eligible self-clearing members can transfer whole cents between Predictions shard 0 and their USD futures settlement balance. Use the primary account on both sides and specify the amount in centicents, in multiples of 100. Transfers out of the margin balance are refused with HTTP 403 and error code `permission_denied` (details: `margin withdrawals are temporarily disabled during settlement and funding`) from shortly before each scheduled settlement or funding run until that run has been processed, and around a cash corporate action: from shortly before its scheduled execution time, including while it is still awaiting approval, until it has been processed and the obligations it creates are no longer outstanding. The details text is the same in each case. Retry with a backoff until the transfer is accepted."
       tags:
         - portfolio
       security:
@@ -1734,6 +1762,8 @@ paths:
       operationId: CreateMarginSubaccount
       summary: Create Subaccount
       description: 'Creates a new subaccount for the authenticated user in the margin exchange. This endpoint is available on the Advanced API tier and above; on the Basic tier it returns 403 with code `subaccount_creation_requires_advanced_api_usage_level`. The demo environment does not enforce the tier requirement. Subaccounts are numbered sequentially starting from 1. Maximum 63 numbered subaccounts per user (64 including the primary account).'
+      parameters:
+        - $ref: '#/components/parameters/MarginAccountInstrument'
       tags:
         - portfolio
       security:
@@ -1835,6 +1865,8 @@ paths:
         - kalshiAccessKey: []
           kalshiAccessSignature: []
           kalshiAccessTimestamp: []
+      parameters:
+        - $ref: '#/components/parameters/InstrumentTypeQuery'
       requestBody:
         required: true
         content:
@@ -1905,6 +1937,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/OrderGroupIdPath'
         - $ref: '#/components/parameters/SubaccountQueryDefaultPrimary'
+        - $ref: '#/components/parameters/InstrumentTypeQuery'
       responses:
         '200':
           description: Order group deleted successfully
@@ -1939,6 +1972,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/OrderGroupIdPath'
         - $ref: '#/components/parameters/SubaccountQueryDefaultPrimary'
+        - $ref: '#/components/parameters/InstrumentTypeQuery'
       requestBody:
         required: false
         content:
@@ -1979,6 +2013,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/OrderGroupIdPath'
         - $ref: '#/components/parameters/SubaccountQueryDefaultPrimary'
+        - $ref: '#/components/parameters/InstrumentTypeQuery'
       requestBody:
         required: false
         content:
@@ -2317,6 +2352,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/OrderGroupIdPath'
         - $ref: '#/components/parameters/SubaccountQueryDefaultPrimary'
+        - $ref: '#/components/parameters/InstrumentTypeQuery'
       requestBody:
         required: true
         content:
@@ -2348,7 +2384,7 @@ components:
     kalshiOauthAccessToken:
       type: http
       scheme: bearer
-      description: User OAuth access token. A token a user grants to a connected app is accepted with read::portfolio on margin balance, positions, orders (the list and a single order), fills, funding history, corporate action payment history and risk, and with write::trade on creating, amending, decreasing and canceling a single margin order. A token with read::compliance_partner, issued to an explicitly authorized partner, is accepted only on margin fills and margin positions in this lane. A resource-bound MCP token with read::mcp_portfolio is accepted on margin balance, positions, orders, fills and risk. Generic read and partner client-credentials tokens do not grant access.
+      description: User OAuth access token. A token a user grants to a connected app is accepted with read::portfolio on margin balance, positions, orders (the list and a single order), fills, funding history, corporate action payment history, and risk, and with write::trade on creating, amending, decreasing, and canceling a single margin order. A token with read::compliance_partner, issued to an explicitly authorized partner, is accepted only on margin fills and margin positions in this lane. A resource-bound MCP token with read::mcp_portfolio is accepted on margin balance, positions, orders, fills, and risk. Generic read and partner client-credentials tokens do not grant access.
     kalshiAccessKey:
       type: apiKey
       in: header
@@ -2496,7 +2532,8 @@ components:
           allOf:
             - $ref: '#/components/schemas/ExchangeIndex'
           default: 0
-          description: "Deprecated: ignored. Perps order groups can hold orders on any market. This field will be removed."
+          deprecated: true
+          description: "Deprecated. This field will be removed."
           x-go-type-skip-optional-pointer: true
     CreateOrderGroupResponse:
       type: object
@@ -2515,6 +2552,7 @@ components:
         exchange_index:
           allOf:
             - $ref: '#/components/schemas/ExchangeIndex'
+          deprecated: true
           description: "Deprecated: has no effect on Perps order groups. This field will be removed."
           x-go-type-skip-optional-pointer: true
           x-omitempty: false
@@ -2553,6 +2591,10 @@ components:
         market_id:
           type: string
           description: Stable exchange market UUID. May be supplied instead of ticker.
+          x-go-type-skip-optional-pointer: true
+        instrument_type:
+          allOf:
+            - $ref: '#/components/schemas/InstrumentType'
           x-go-type-skip-optional-pointer: true
         side:
           type: string
@@ -2615,7 +2657,7 @@ components:
           type: string
           description: Scopes the initial margin cap to this asset class when supplied. Mutually exclusive with market_ticker.
           x-go-type-skip-optional-pointer: true
-          enum: [Crypto, Equities, Metals]
+          enum: [Crypto, Equities, Metals, Indices, Energy, FX]
         im_cap:
           allOf:
             - $ref: '#/components/schemas/FixedPointDollars'
@@ -2657,7 +2699,7 @@ components:
           type: string
           description: Present only on an asset-class-scoped cap. A cap with neither market_ticker nor asset_class applies across all markets.
           x-go-type-skip-optional-pointer: true
-          enum: [Crypto, Equities, Metals]
+          enum: [Crypto, Equities, Metals, Indices, Energy, FX]
         im_cap:
           allOf:
             - $ref: '#/components/schemas/FixedPointDollars'
@@ -3144,6 +3186,7 @@ components:
         exchange_index:
           allOf:
             - $ref: '#/components/schemas/ExchangeIndex'
+          deprecated: true
           description: "Deprecated: has no effect on Perps order groups. This field will be removed."
           x-go-type-skip-optional-pointer: true
           x-omitempty: false
@@ -3239,6 +3282,7 @@ components:
         exchange_index:
           allOf:
             - $ref: '#/components/schemas/ExchangeIndex'
+          deprecated: true
           description: "Deprecated: has no effect on Perps order groups. This field will be removed."
           x-go-type-skip-optional-pointer: true
           x-omitempty: false
@@ -3251,6 +3295,11 @@ components:
       items:
         type: string
       description: Price level in dollars represented as [dollars_string, fp] where dollars_string is like "0.1500" and fp is a FixedPointCount string (fixed-point contract count). The second element is the contract quantity (not price).
+    InstrumentType:
+      type: string
+      enum: ['future', 'swap']
+      x-enum-varnames: [InstrumentTypeFuture, InstrumentTypeSwap]
+      description: Product of the market, `future` (default) for perpetual futures or `swap` for margin event contracts. Requests for margin event contracts must set it.
     SelfTradePreventionType:
       type: string
       enum: ['taker_at_cross', 'maker']
@@ -3364,6 +3413,10 @@ components:
           x-go-type-skip-optional-pointer: true
           x-oapi-codegen-extra-tags:
             validate: omitempty,uuid
+        instrument_type:
+          allOf:
+            - $ref: '#/components/schemas/InstrumentType'
+          x-go-type-skip-optional-pointer: true
         client_order_id:
           type: string
           x-go-type-skip-optional-pointer: true
@@ -3484,7 +3537,7 @@ components:
           type: integer
           minimum: 0
           maximum: 63
-          description: Present when cancel, amend and decrease can target the order by subaccount number, 0 for the primary subaccount or 1-63 for a numbered subaccount. Pass it as the `subaccount` query parameter on those calls. Omitted otherwise, for example for managed isolated, ISV and swaps orders.
+          description: Present when cancel, amend, and decrease can target the order by subaccount number, 0 for the primary subaccount or 1-63 for a numbered subaccount. Pass it as the `subaccount` query parameter on those calls. Omitted otherwise, for example for managed isolated, ISV, and swaps orders.
         client_order_id:
           type: string
         ticker:
@@ -3551,6 +3604,10 @@ components:
     DecreaseMarginOrderRequest:
       type: object
       properties:
+        instrument_type:
+          allOf:
+            - $ref: '#/components/schemas/InstrumentType'
+          x-go-type-skip-optional-pointer: true
         reduce_by:
           $ref: '#/components/schemas/FixedPointCount'
           nullable: true
@@ -3593,6 +3650,10 @@ components:
           x-go-type-skip-optional-pointer: true
           x-oapi-codegen-extra-tags:
             validate: omitempty,uuid
+        instrument_type:
+          allOf:
+            - $ref: '#/components/schemas/InstrumentType'
+          x-go-type-skip-optional-pointer: true
         side:
           $ref: '#/components/schemas/BookSide'
           description: Side of the order
@@ -3665,12 +3726,12 @@ components:
       properties:
         bids:
           type: array
-          description: Bid price levels, ordered from best bid downward. Each level is [price, quantity].
+          description: Bid price levels, ordered from the lowest price up, so the best bid is last. Each level is [price, quantity].
           items:
             $ref: '#/components/schemas/PriceLevelDollarsCountFp'
         asks:
           type: array
-          description: Ask price levels, ordered from best ask upward. Each level is [price, quantity].
+          description: Ask price levels, ordered from the highest price down, so the best ask is last. Each level is [price, quantity].
           items:
             $ref: '#/components/schemas/PriceLevelDollarsCountFp'
 
@@ -3744,7 +3805,7 @@ components:
         market_version:
           type: integer
           format: int32
-          description: The market's current version. It starts at 1 and increases when trading resumes after a corporate action, such as a stock split. Pass it as market_version when creating an order to have the order rejected if the version has changed since you read it.
+          description: The market's current version. It starts at 1. It increases when a stock split is applied, and after a corporate action that halts the market it increases at the scheduled start of the market's pre-open session, or when the corporate action halt is released if no pre-open session is scheduled. Pass it as market_version when creating an order to have the order rejected if the version has changed since you read it.
         exchange_index:
           type: integer
           deprecated: true
@@ -3995,10 +4056,10 @@ components:
           type: integer
           format: int64
           nullable: true
-          description: Unix timestamp in seconds for the next scheduled open. For a halted market in a pre-open session, the session's end or the market's first open, whichever is later, or the end of a scheduled closure that overlaps that time or follows it without a gap. For a market waiting for its first open in a pre-open session, that open or the end of such a closure. Null while open.
+          description: Unix timestamp in seconds for the next scheduled open. For a market in a pre-open session, the session's end or the market's first open, whichever is later, or the end of a scheduled closure that overlaps that time or follows it without a gap. Null while open.
         is_pre_open:
           type: boolean
-          description: Whether pre-open order rules apply to the market now. Under them non-crossing limit orders that can rest, with or without an expiration, can be placed, amended and canceled but nothing executes. True while the market is in a pre-open session and is halted, waiting for its first open, or kept closed by its trading hours. False while the market is open, also when `pre_open` still describes a session the market entered that has not ended, and false when the pre-open data could not be read.
+          description: Whether pre-open order rules apply to the market now. Under them non-crossing limit orders that can rest, with or without an expiration, can be placed, amended, and canceled but nothing executes. True while the market is in a pre-open session, even if its trading hours have opened. False once the market's close time has passed. False while the market is open, also when `pre_open` describes a scheduled session that has started and the market has not entered, and false when the pre-open data could not be read.
         next_pre_open_ts:
           type: integer
           format: int64
@@ -4010,7 +4071,7 @@ components:
     MarginMarketPreOpen:
       type: object
       nullable: true
-      description: The pre-open session the market has entered, otherwise the earliest session scheduled for the market or its asset class that has not ended, shown until that session's end. That session may already be running while the market trades. Sessions scheduled for the market itself replace its asset class's sessions that have the same origin. A market enters a session only while it is not trading, which can be after `start_ts`. A session the market has entered runs to its end through a halt or the opening of its trading hours; a reopening of the market inside it, or a resume that would open it, is refused, and a resume at or after its end that lifts the market's last halt clears the halt. Trading still depends on the market's first open and its trading hours. `is_pre_open` says whether its order rules apply now. Null when none is scheduled or the pre-open data could not be read.
+      description: The pre-open session the market has entered, otherwise the earliest session scheduled for the market or its asset class that has not ended, shown until that session's end. That session may already be running while the market trades. Sessions scheduled for the market itself replace its asset class's sessions that have the same origin. A market enters a session only while it is not trading, which can be after `start_ts`. A halt ends the current session early. The session continues if trading hours open before it ends. Trading still depends on the market's first open and its trading hours. `is_pre_open` says whether its order rules apply now. Null when none is scheduled or the pre-open data could not be read.
       required:
         - start_ts
         - end_ts
@@ -4128,7 +4189,7 @@ components:
           description: The order ID that generated this fill
         is_taker:
           type: boolean
-          description: Whether the user was the taker in this fill
+          description: Whether the user was the taker in this fill. True for every fill from an opening auction.
         side:
           $ref: '#/components/schemas/BookSide'
         count:
@@ -4154,7 +4215,7 @@ components:
           description: Incremental realized PnL contributed by this fill, in fixed-point dollars, before fees
         order_source:
           $ref: '#/components/schemas/OrderSource'
-          description: Whether the order behind this fill was placed by the user or by the system. `system` covers liquidation, TP/SL and auto-rebalance orders alike; to tell them apart, fetch the order by `order_id` and read its `order_reason`.
+          description: Whether the order behind this fill was placed by the user or by the system. `system` covers liquidation, TP/SL, and auto-rebalance orders alike; to tell them apart, fetch the order by `order_id` and read its `order_reason`.
 
     GetMarginPositionsResponse:
       type: object
@@ -4234,6 +4295,7 @@ components:
         - created_time
         - taker_side
         - is_block_trade
+        - is_auction_trade
       properties:
         trade_id:
           type: string
@@ -4257,6 +4319,9 @@ components:
         is_block_trade:
           type: boolean
           description: True if this trade was matched off-book as a block trade (e.g. via RFQ / negotiated block proposal); false for trades that filled on the standard order book.
+        is_auction_trade:
+          type: boolean
+          description: True if this trade came from a market's opening auction. Every trade of one auction has the same price, and its `taker_side` is always `bid` and names no aggressor.
     BookSide:
       type: string
       enum: ['bid', 'ask']
@@ -4654,8 +4719,8 @@ components:
     MarginCorporateAction:
       type: object
       description: >-
-        A margin corporate action notice. Scheduled, applied and lapsed notices have exactly one
-        terms object matching type: cash for cash_dividend, special_dividend or spin_off, split for stock_split,
+        A margin corporate action notice. Scheduled and applied notices have exactly one
+        terms object matching type: cash for cash_dividend, special_dividend, or spin_off, split for stock_split,
         final_settlement for final_settlement, or ticker_change for ticker_change.
         Cancelled notices omit all four terms objects and execution_time.
       required: [id, market_id, market_ticker, type, status, updated_ts]
@@ -4676,7 +4741,7 @@ components:
           description: "Corporate action type, identifying which terms object is present."
         status:
           type: string
-          enum: [scheduled, cancelled, applied, lapsed]
+          enum: [scheduled, cancelled, applied]
           description: "Public notice status."
         updated_ts:
           type: string
@@ -4699,7 +4764,8 @@ components:
     MarginCorporateActionCashTerms:
       type: object
       nullable: true
-      description: "Terms for cash_dividend, special_dividend or spin_off. Omitted for other types and cancelled notices."
+      description: "Terms for cash_dividend, special_dividend, or spin_off. Omitted for other types and cancelled notices."
+      required: [adjust_mark_price, halts_trading]
       properties:
         cash_per_share:
           $ref: '#/components/schemas/FixedPointDollars'
@@ -4711,11 +4777,26 @@ components:
           type: string
           format: date
           description: "Corporate action ex-date, where available."
+        adjust_mark_price:
+          type: boolean
+          description: "Whether the approved cash action calls for a settlement mark price adjustment."
+        halts_trading:
+          type: boolean
+          description: "Whether the cash action halts trading."
+        halt_time:
+          type: string
+          format: date-time
+          description: "Scheduled trading halt at execution_time. Omitted when trading continues."
+        reopen_time:
+          type: string
+          format: date-time
+          description: "Scheduled reopening after the halt, when available. Trading may resume later."
 
     MarginCorporateActionSplitTerms:
       type: object
       nullable: true
       description: "Terms for stock_split. Omitted for other types and cancelled notices."
+      required: [halts_trading]
       properties:
         ratio_old:
           type: string
@@ -4727,6 +4808,17 @@ components:
           type: string
           format: date
           description: "Corporate action ex-date, where available."
+        halts_trading:
+          type: boolean
+          description: "Always true for stock splits."
+        halt_time:
+          type: string
+          format: date-time
+          description: "Scheduled trading halt at execution_time."
+        reopen_time:
+          type: string
+          format: date-time
+          description: "Scheduled reopening after the halt, when available. Trading may resume later."
 
     MarginCorporateActionFinalSettlementTerms:
       type: object
@@ -4736,7 +4828,7 @@ components:
       properties:
         reason:
           type: string
-          description: "Final settlement reason: bankruptcy, merger, delisting or other."
+          description: "Final settlement reason: bankruptcy, merger, delisting, or other."
         settlement_price_per_share:
           $ref: '#/components/schemas/FixedPointDollars'
           description: "Final settlement price in US dollars per underlying share."
@@ -4954,7 +5046,7 @@ components:
 
     PriceDistributionHistorical:
       type: object
-      description: Spread legs count toward volume and notional at their execution prices. Only outright trades set open, high, low, close and mean. All five are null when no outright trade occurs.
+      description: Spread legs count toward volume and notional at their execution prices. Only outright trades set open, high, low, close, and mean. All five are null when no outright trade occurs.
       required:
         - open
         - low
@@ -5104,6 +5196,22 @@ components:
       description: Identifier of a specific exit trigger, as returned by the list endpoint.
       schema:
         type: string
+    MarginAccountInstrument:
+      name: instrument_type
+      in: query
+      required: false
+      description: Select the futures account (default) or the swaps account.
+      schema:
+        $ref: '#/components/schemas/InstrumentType'
+      x-go-type-skip-optional-pointer: true
+    InstrumentTypeQuery:
+      name: instrument_type
+      in: query
+      required: false
+      description: Product of the order or of the order group's orders, `future` (default) or `swap`. Send the same value on every request for that order or group.
+      schema:
+        $ref: '#/components/schemas/InstrumentType'
+      x-go-type-skip-optional-pointer: true
     ExitTriggerKindQuery:
       name: kind
       in: query
