@@ -256,7 +256,9 @@ class TestAmendBody:
         with pytest.raises(TypeError, match="not both"):
             perps_client.orders.amend(
                 "ord-1",
-                request=AmendMarginOrderRequest(ticker="BTC-PERP", side="bid", price="50000", count="80"),
+                request=AmendMarginOrderRequest(
+                    ticker="BTC-PERP", side="bid", price="50000", count="80"
+                ),
                 instrument_type="swap",
             )
 
